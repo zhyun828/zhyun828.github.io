@@ -207,6 +207,77 @@ try {
 
 例如 `std::ceil(nums.size() / 2.0)` 得到元素数量一半的向上取整值；直接写 `nums.size() / 2` 则先做整数除法，丢弃余数。若只需要非负数量的整数结果，可写 `nums.size() / 2 + nums.size() % 2`，避免转为浮点数。这是数量或分界位置，不能直接当作一定有效的元素下标，访问前仍需检查范围。
 
+### `const`：变量、指针、参数与返回类型 {#const-basics}
+
+`const` 表示被限定的对象不能通过相应访问路径修改。判断含义要看它修饰的是**对象本身、指针本身，还是指针/引用指向的对象**，不能只记“写在前面或后面”。
+
+#### `const` 在类型前后与指针中的位置 {#const-pointers}
+
+对于普通类型，`const int` 与 `int const` 等价。`const` 对象通常在定义时初始化，之后不能重新赋值，但初始化值可以在运行时确定：
+
+```cpp
+int input = 10;
+const int limit = input; // 合法：const 不要求初始化表达式一定在编译期求值
+int const count = 3;     // 与 const int count = 3 等价
+// limit = 20;          // 错误：limit 本身不可修改
+```
+
+遇到指针时，以 `*` 为界区分：`*` 左侧的 `const` 限定所指对象，右侧的 `const` 限定该指针本身。
+
+| 声明 | 能否让 p 改指向 | 能否通过 `*p` 修改值 |
+| --- | --- | --- |
+| `int* p` | 可以 | 可以 |
+| `const int* p` 或 `int const* p` | 可以 | 不可以 |
+| `int* const p` | 不可以 | 可以 |
+| `const int* const p` | 不可以 | 不可以 |
+
+```cpp
+int a = 1, b = 2;
+const int* view = &a;
+view = &b;               // 可以改指向
+// *view = 3;            // 错误：不能通过 view 改值
+b = 3;                   // b 本身不是 const，仍可从其他路径修改
+
+int* const fixed = &a;
+*fixed = 4;              // 可以改 a
+// fixed = &b;           // 错误：fixed 自身不可修改
+```
+
+变量自身的 `const` 称为**顶层 const**，如 `int* const`；通过指针或引用访问的对象上的 `const` 常称为**底层 const**，如 `const int*`、`const int&`。`const int&` 与 `int const&` 等价；引用本身不能重新绑定，不需要也不能直接写 `int& const`。
+
+类型别名代表一个完整类型：`using IntPtr = int*; const IntPtr p = &a;` 等价于 `int* const p = &a;`，不是 `const int*`。多级指针也需逐层判断：`int**` 不能直接隐式转换为 `const int**`，不能将单级指针添加只读限定的规则随意推广到多级。
+
+#### `const` 修饰函数参数 {#const-parameters}
+
+| 参数写法 | 限制及含义 |
+| --- | --- |
+| `void f(const int x)` 或 `void f(int const x)` | 函数体内不能修改参数副本 x，不限制调用者的原变量 |
+| `void f(const T& x)` 或 `void f(T const& x)` | 不复制对象，不能通过 x 修改原对象；绑定与生命周期规则见常量引用一节 |
+| `void f(const T* p)` | 可以修改局部指针 p，不能通过它修改所指对象；指针可能为空 |
+| `void f(T* const p)` | 不能修改局部指针 p，但可以修改它指向的非 const 对象 |
+| `void f(const T* const p)` | 局部指针与经它访问的对象都受只读限制 |
+
+按值参数中的顶层 `const` 不参与区分函数类型，所以 `void f(int);` 和 `void f(const int);` 声明的是同一个函数，不能据此重载。函数声明可写 `void f(int);`，定义写 `void f(const int x) { /* ... */ }`，限制仅作用于定义中的参数副本。`void f(int*);` 与 `void f(int* const);` 同理。
+
+底层 `const` 则可以用于重载，例如 `void inspect(int*);` 和 `void inspect(const int*);` 是不同重载；`int&` 与 `const int&` 也可以区分。普通非 const 对象可以经只读指针或引用访问，反方向不能隐式去掉只读限定。
+
+#### 函数名前的 `const`：先看返回类型 {#const-return-types}
+
+```cpp
+const int value();       // 按值返回 int，顶层 const 通常没有实用意义
+const int* address();    // 返回指向只读 int 的指针
+int const* address();    // 与上一行是同一声明
+const int& reference();  // 返回只读引用，调用者不能经它修改原对象
+```
+
+这些 `const` 属于**返回类型**，不表示函数体不能修改其他对象。`const int result = value();` 限制的是接收结果的变量；`int result = value();` 仍可得到可修改的副本。按值返回普通对象通常写 `T`，不刻意写 `const T`；类类型的 const 返回值还可能妨碍移动操作。
+
+返回指针或引用时，`const` 不会自动延长所指对象的生命周期，仍不能返回局部对象的悬空地址或引用。仅改变返回类型不能构成函数重载。
+
+`const int* get() const;` 中，前一个 `const` 限制经返回指针修改 int，最后一个 `const` 限定成员函数对当前对象的访问，两者独立。后者须写在**参数列表的右括号之后**，不是紧接函数名写 `get const()`；具体规则见后面的“`const` 成员函数”。
+
+`const` 不等于编译期常量：`const int n = readValue();` 可在运行时初始化；`constexpr` 变量要求常量表达式初始化，并且该对象本身也是 const。`const_cast` 可以显式移除访问路径中的只读限定，但若最终修改的是原本就定义为 const 的对象，行为未定义，不能用它绕过对象的真实常量性。
+
 ### 引用
 
 引用可以理解成“别名”。
@@ -833,7 +904,35 @@ bool stackArray::isEmpty() const {
 }
 ```
 
-这里的 `const` 保证函数不修改 `head` 的数值。
+这里的 `const` 写在参数列表之后，表示通过当前对象的 `this` 访问时，对象被当作只读对象；若 `head` 是普通非 `mutable` 数据成员，就不能在该函数中给它赋值。它不是返回类型的一部分。
+
+普通非 const 对象可以调用 const 和非 const 成员函数；const 对象以及通过 const 引用或指针访问的对象，只能调用可访问的 const 成员函数。const 成员函数也不能通过 `this` 直接调用普通非 const 成员函数。
+
+```cpp
+class Counter {
+public:
+    int value() const { return value_; } // 读取接口
+    void increment() { ++value_; }      // 修改接口
+
+private:
+    int value_ = 0;
+};
+
+void useCounter() {
+    Counter counter;
+    counter.increment();
+    const Counter& view = counter;
+    int n = view.value(); // 正确：调用 const 成员函数
+    // view.increment(); // 错误：不能经只读引用调用非 const 成员函数
+    (void)n;
+}
+```
+
+成员函数可以按末尾的 `const` 重载，例如同时声明 `T& item();` 与 `const T& item() const;`：非 const 对象通常选择前者，const 对象选择后者。类外定义时也必须保留相应的末尾 `const`，如 `int Counter::value() const { /* ... */ }`；声明与定义不能遗漏这一限定。普通自由函数和静态成员函数没有这种 `this`，不能写末尾的 `const`。
+
+成员函数末尾的 `const` 是对当前对象访问的限制，不是“整个函数绝无副作用”：仍能修改全局变量、通过其他可写引用访问的对象，以及 `mutable` 数据成员。对象含有普通 `T*` 成员时，const 成员函数不能改这个指针成员的指向，却仍可能修改它指向的非 const 对象；只读限定不会递归传播到所有间接关联对象。
+
+`mutable` 可用于逻辑上不改变对象含义的缓存或统计，例如 `mutable int reads_ = 0;` 可在 const 成员函数中递增；它不表示线程安全。返回成员引用的读取接口也应选择 `const T&`，避免通过返回结果暴露可写内部状态。
 
 #### 友元函数与访问权限
 
