@@ -1,1814 +1,1638 @@
-# C++ Design Patterns / 设计模式详解
+# C++ 设计模式：从问题到实现
 
 [打开设计模式速查手册](Design-Patterns-Cheatsheet.md)
 
-## 初学者阅读入口 {#beginner-entry}
+## 怎么读这份笔记 {#beginner-entry}
 
-第一次接触设计模式，先学习三章：[策略](#strategy) → [适配器](#adapter) → [观察者](#observer)。它们分别回答“怎样替换做法”“怎样连接不同接口”“怎样通知多个对象”。三章都从普通写法开始，在需求变化后逐步改造，最后才引入标准角色名与 UML；不需要先记住全部 23 个模式。
+先找一个你熟悉的场景，按“普通写法 → 新需求带来的麻烦 → 拆分职责 → 注释代码与输出 → UML 和使用边界”阅读。不必先背下 23 个名字，也不必先看 UML。
 
-读每章时，先理解业务需求和调用过程，再看完整程序；对象所有权等 C++ 细节随后单独解释。示例中的继承、虚函数和引用可按需查阅 [C++ 基础笔记](../basics.md)。观察者的弱引用版本属于进阶阅读，可以稍后展开。
+每个模式各选适合自己的例子：买咖啡理解功能叠加，翻播放列表理解独立游标，复制游戏怪物理解多态复制。关键解释放在相关代码旁；正文侧重说明为什么要改、哪里可以扩展、又增加了什么代价。
 
-读完应能用自己的话说明：原来的代码怎样工作、新需求让哪里变得难改、改造后谁负责什么，以及什么时候保留简单写法更合适。后面的 23 项索引保留原有编号，供查找使用；其余章节暂沿用原有讲解结构。
+想先体验几种常见设计，可以从 [策略](#strategy)、[适配器](#adapter)、[观察者](#observer) 开始，再按下面的问题索引选择。编号只用于定位，不表示难度或必须遵守的学习顺序。
 
-## 参考资料与统一顺序
+## 按问题查找模式
 
-主要参考：用户提供的 `00designpatternscard.pdf`，Jason S. McDonald，2007，两页 GoF 图解卡。
+| 模式 | 你遇到的问题 |
+| --- | --- |
+| [Chain of Responsibility / 责任链模式](#chain-of-responsibility) | 请求可以由多个对象处理，但入口不想判断最终交给谁。 |
+| [Command / 命令模式](#command) | 一次操作需要被保存、排队、记录或撤销。 |
+| [Interpreter / 解释器模式](#interpreter) | 需要保存和计算由少量语法规则组合的小型表达式。 |
+| [Iterator / 迭代器模式](#iterator) | 希望隐藏集合存储，并让不同遍历各自保存进度。 |
+| [Mediator / 中介者模式](#mediator) | 多个对象彼此协调，规则散落在各对象中。 |
+| [Memento / 备忘录模式](#memento) | 希望保存并恢复内部状态，又不把内部字段交给外部管理。 |
+| [Observer / 观察者模式](#observer) | 一个事件需要通知多个可增减的接收者。 |
+| [State / 状态模式](#state) | 同一对象的相同操作，随其内部状态产生不同结果。 |
+| [Strategy / 策略模式](#strategy) | 同一任务有不同算法，需要独立替换。 |
+| [Template Method / 模板方法模式](#template-method) | 多个实现遵循同一流程，只在若干步骤上不同。 |
+| [Visitor / 访问者模式](#visitor) | 类型种类稳定，但需要经常为这些类型增加不同操作。 |
+| [Adapter / 适配器模式](#adapter) | 已有组件有用，但调用接口不兼容。 |
+| [Bridge / 桥接模式](#bridge) | 两个维度都在扩展，继承类正在按组合数量膨胀。 |
+| [Composite / 组合模式](#composite) | 对象存在部分与整体的树形关系，希望统一调用。 |
+| [Decorator / 装饰器模式](#decorator) | 希望给单个对象按需叠加功能，避免枚举所有子类组合。 |
+| [Facade / 外观模式](#facade) | 完成一项常见任务需要懂太多子系统接口和顺序。 |
+| [Flyweight / 享元模式](#flyweight) | 大量小对象含有重复、可只读共享的数据。 |
+| [Proxy / 代理模式](#proxy) | 希望控制某对象何时、以何种方式被访问。 |
+| [Abstract Factory / 抽象工厂模式](#abstract-factory) | 多种相关产品需要作为兼容的一整套切换。 |
+| [Builder / 建造者模式](#builder) | 复杂对象需要分步构建，且有多种表示或配置。 |
+| [Factory Method / 工厂方法模式](#factory-method) | 公共流程要复用，但其中的产品创建应由扩展者定制。 |
+| [Prototype / 原型模式](#prototype) | 希望复制已有配置，并在不知道具体派生类型时保留该类型。 |
+| [Singleton / 单例模式](#singleton) | 业务明确要求受控范围内的唯一实例，且需统一访问入口。 |
 
-**阅读顺序约定**：PDF 是两栏排版，本文按“每栏从上到下，先左栏再右栏”阅读图解，跳过第一页左上角的字母索引。第一页先读左栏 Chain of Responsibility 至 Mediator，再读右栏 Memento 至 Visitor。第二页先读 Structural 左栏 Adapter 至 Flyweight，再接右上角 Proxy；随后读右栏 Creational 的 Abstract Factory 至 Singleton。这里没有采用 PDF 左上角索引的字母排序。
+## 阅读和运行 C++17 示例
 
-两份文档共享下表的 23 项顺序与英文锚点。模式名、分类和基础角色来自 PDF；案例、C++17 实现、工程边界、对比及原稿纠错属于额外补充。图形重绘保留 PDF 的角色结构；对原图不准确的签名和关系作明确修正，而不照搬错误。
+每章的“完整 C++17 示例”都是独立程序；前面的思路片段用于展示原始写法，不要和完整程序拼接。保存某章完整代码为 example.cpp 后，可以编译并运行：
 
-|分类|关注问题|数量|范围|
-|---|---|---:|---|
-|Behavioral / 行为型|职责与协作如何分配|11|01–11|
-|Structural / 结构型|对象与类如何组织|7|12–18|
-|Creational / 创建型|对象如何创建|5|19–23|
+```bash
+g++ -std=c++17 -Wall -Wextra -Wpedantic example.cpp -o example
+./example
+```
 
-|序号|分类|标准英文名称 / 中文名称|
-|---:|---|---|
-|01|Behavioral|[Chain of Responsibility / 责任链模式](#chain-of-responsibility)|
-|02|Behavioral|[Command / 命令模式](#command)|
-|03|Behavioral|[Interpreter / 解释器模式](#interpreter)|
-|04|Behavioral|[Iterator / 迭代器模式](#iterator)|
-|05|Behavioral|[Mediator / 中介者模式](#mediator)|
-|06|Behavioral|[Memento / 备忘录模式](#memento)|
-|07|Behavioral|[Observer / 观察者模式](#observer)|
-|08|Behavioral|[State / 状态模式](#state)|
-|09|Behavioral|[Strategy / 策略模式](#strategy)|
-|10|Behavioral|[Template Method / 模板方法模式](#template-method)|
-|11|Behavioral|[Visitor / 访问者模式](#visitor)|
-|12|Structural|[Adapter / 适配器模式](#adapter)|
-|13|Structural|[Bridge / 桥接模式](#bridge)|
-|14|Structural|[Composite / 组合模式](#composite)|
-|15|Structural|[Decorator / 装饰器模式](#decorator)|
-|16|Structural|[Facade / 外观模式](#facade)|
-|17|Structural|[Flyweight / 享元模式](#flyweight)|
-|18|Structural|[Proxy / 代理模式](#proxy)|
-|19|Creational|[Abstract Factory / 抽象工厂模式](#abstract-factory)|
-|20|Creational|[Builder / 建造者模式](#builder)|
-|21|Creational|[Factory Method / 工厂方法模式](#factory-method)|
-|22|Creational|[Prototype / 原型模式](#prototype)|
-|23|Creational|[Singleton / 单例模式](#singleton)|
-## 学习设计模式前先明白的事
+Windows 可运行生成的 example.exe。示例用控制台输出模拟设备、网络或界面动作，不执行真实业务。
 
-### 1. 设计模式不是语法，而是“经验总结”
+不熟悉语法时可查阅 [C++ 基础笔记](../basics.md)。先看注释中的调用职责，再区分：虚函数决定执行哪个实现，引用表示借用对象，unique_ptr 表示独占管理。模式不强制统一使用继承或智能指针；生命周期约定写在相应案例中。
 
-设计模式不是 C++ 关键字，也不是标准库里的固定 API。  
-它本质上是：
+## UML 按需阅读 {#uml-reading}
 
-**前人反复遇到某类问题后，总结出来的一种通用解决思路。**
+<details markdown="1">
+<summary>先理解案例，再展开查看图例</summary>
 
-所以学习设计模式时，不能只记“定义”，而要记：
+图中的名字是通用角色，不要求与示例类名相同。每章的对应表说明映射与简化，理解意图和调用过程比背类名更重要。
 
-- 它解决什么问题
-- 它为什么成立
-- 它的代价是什么
-- 它和别的方案相比有什么差别
+| 图中标记 | 含义 | C++ 中的常见表达 |
+| --- | --- | --- |
+| +、-、# | public、private、protected | 成员访问权限 |
+| 实线加空心三角 | 泛化/继承 | 派生类继承基类 |
+| 虚线加空心三角 | 接口实现 | 实现纯虚函数接口 |
+| 实线箭头 | 可导航关联 | 保存引用或指针，不自动表示拥有 |
+| 虚线箭头 | 依赖 | 参数、调用或创建 |
+| 实心菱形，位于整体端 | 组合/拥有 | 值成员或受控的独占对象 |
+| 空心菱形 | 共享聚合 | 需要结合领域含义判断，不等同于 shared_ptr |
 
-### 2. 不要为了用模式而用模式
+1、0..1、0..* 分别表示一个、可选一个、任意多个。借用对象必须在使用期间存活；shared_ptr 的共享所有权不能直接证明 UML 中的组合或聚合。现有角色图保留为复习参考，示例中没有使用的角色和不同的所有权关系会在图旁说明。
 
-设计模式的目标是：
+</details>
 
-- 提高可维护性
-- 降低耦合
-- 提高扩展性
-- 让代码更容易理解
-
-如果你的代码本来就很简单，却硬套很多模式，反而会：
-
-- 结构变复杂
-- 类变多
-- 阅读成本增加
-- 调试更困难
-
-所以原则是：
-
-**先写清楚，再考虑是否需要模式。**
-
-### 3. 现代 C++ 中的设计模式和老教材不完全一样
-
-很多老书中的设计模式代码更偏向 Java/C++98 风格。  
-而现代 C++（C++11/14/17/20）有：
-
-- `unique_ptr` / `shared_ptr`
-- `std::function`
-- lambda
-- 局部静态变量线程安全
-- 模板
-- move 语义
-- RAII
-
-所以今天写设计模式时，通常要结合现代 C++ 来写，而不是机械照搬老代码。
-
----
-
-
-## UML 阅读与 C++ 所有权 {#uml-reading}
-
-UML 描述结构，不是模式本身。识别模式还要看它要隔离什么变化、请求如何流动。图中的 `+` 为 public，`-` 为 private，`#` 为 protected；斜体/abstract 表示抽象类，interface 表示协议角色。C++ 常用含纯虚函数的抽象基类表达接口，没有 interface 关键字。
-
-|图中关系|含义|典型 C++ 表达|
-|---|---|---|
-|实线 + 空心三角|类继承 / 泛化|public Base|
-|虚线 + 空心三角|实现接口角色|实现纯虚函数并使用 override|
-|实线箭头|可导航关联|引用或保存指针；不自动说明拥有|
-|虚线箭头|短暂依赖或创建依赖|参数、局部调用、make_unique|
-|实心菱形，菱形在整体端|组合：整体控制部分生命周期|值成员或严格树形 unique_ptr|
-|空心菱形，菱形在整体端|共享聚合，整体/部分生命周期较独立|需要按领域含义判断，不等于 shared_ptr|
-
-`1`、`0..1`、`0..*` 是多重性，分别表示一个、可选一个、任意多个。shared_ptr 表示共享所有权，不会自动证明 UML 组合或聚合；weak_ptr 与引用通常是非拥有关联。PDF 多个 interface 角色以实线三角连接，本文按接口语义规范化为虚线实现关系；抽象类派生保留实线泛化。
-
-每张图是角色图，每段代码是该角色图的一种具体实现。角色不要求固定类名，也不要求全部可选角色都出现在最小程序中；每章明确说明映射和差异。PlantUML 源码与 SVG 位于相邻 assert 文件夹，可编辑后重新生成。
-
-## C++17 示例的阅读与运行
-
-每章“完整 C++17 示例”是独立程序，不要把各章的同名类拼到一个翻译单元。保存为 example.cpp，可用 `g++ -std=c++17 -Wall -Wextra -Wpedantic example.cpp -o example` 编译，再运行 example（Windows 下为 example.exe）。本轮检查的精确命令与结果见文末。
-
-动态多态通过基类引用/指针调用虚函数；通过基类销毁对象时需要虚析构函数。override 让编译器检查签名确实重写。unique_ptr 是独占所有权，std::move 转移所有权，转移后原指针不能再解引用；shared_ptr 只用于确实共享生命周期的对象。const 描述接口的只读承诺，不自动提供线程同步。RAII 让资源生命周期依附对象，异常返回也能清理。
-
-案例为了突出模式只模拟 I/O，不执行网络请求，也不写真实设备。涉及解析器、渲染器的示例只演示角色协议，不宣称实现完整库。
-
-## Behavioral / 行为型模式
+## Behavioral / 行为型：分配行为与协作
 
 ### 01. Chain of Responsibility / 责任链模式 {#chain-of-responsibility}
 
-**所属类别：Behavioral。** [速查卡片](Design-Patterns-Cheatsheet.md#chain-of-responsibility)
+**所属类别：Behavioral / 行为型。** [速查卡片](Design-Patterns-Cheatsheet.md#chain-of-responsibility)
 
-#### 核心思想
+#### 1. 报销单该找组长、经理，还是总监？
 
-让多个处理者依次获得处理请求的机会，使发送者不必指定最终接收者。
+公司规定：组长最多批 100 元，经理最多批 1000 元，总监最多批 10000 元。员工只想提交报销单，不想自己判断应该找谁。最直接的写法，是在入口集中判断金额。
 
-#### 为什么需要：从问题推导结构
+```cpp
+// 思路片段：这些审批函数已存在。
+if (amount <= 100) teamLeadApprove(amount);
+else if (amount <= 1000) managerApprove(amount);
+else directorApprove(amount);
+```
 
-如果下载器直接判断所有来源，增加镜像、离线缓存或认证步骤都要修改下载器。发送者真正知道的只有资源名，并不知道哪个来源能满足请求。
+金额很少变化时，这样写没有问题。但部门可能插入财务审核、调整权限或跳过某个层级；若提交入口知道所有审批者和顺序，每次调整都要回来改它。
 
-**典型案例：** 桌面工程工具按“本地缓存 → 远端仓库”查找构建产物。
+#### 2. 怎样改造：每个审批者只决定“我能不能处理”
 
-先抽出 Handler 的 handle 接口；每个处理者先尝试自己的职责，失败时才调用后继；客户端只保存链首。构造链与执行请求分开，部署时可以改变顺序。
+给审批者统一的 approve 入口：先尝试自己处理，超出权限就交给下一个。提交者只持有链首，组装链的代码决定审批顺序。
 
-#### UML 结构与参与者
+这就是责任链：请求沿着一串处理者传递，直到有人接手，或整条链都无能为力。本例是“找到一个处理者就停止”，不是让所有层级都签字。
 
-![Chain of Responsibility 标准角色 UML](assert/chain-of-responsibility.svg)
-
-Client 发起请求；Handler 定义处理入口并引用 successor；ConcreteHandler1/2 决定处理还是转发。successor 是同一种抽象角色，因此链长可变。
-
-[可编辑 PlantUML 源码](assert/chain-of-responsibility.puml)。角色图根据参考 PDF 重绘，工程变体见下文。
-
-#### 完整 C++17 示例
+#### 3. 完整 C++17 示例
 
 ```cpp
 #include <iostream>
 #include <memory>
 #include <string>
 #include <utility>
-class Handler {
-    std::unique_ptr<Handler> next_;
-protected:
-    virtual bool tryHandle(const std::string& key) const = 0;
+
+class Approver {
 public:
-    virtual ~Handler() = default;
-    void setNext(std::unique_ptr<Handler> next) { next_ = std::move(next); }
-    bool handle(const std::string& key) const {
-        if (tryHandle(key)) return true;
-        return next_ ? next_->handle(key) : false;
+    virtual ~Approver() = default;
+    void setNext(std::unique_ptr<Approver> next) {
+        next_ = std::move(next); // 当前节点拥有后继，链随链首一起销毁
     }
+    bool approve(int amount) const {
+        if (tryApprove(amount)) return true; // 有人接手后，不再往下传
+        return next_ ? next_->approve(amount) : false;
+    }
+protected:
+    virtual bool tryApprove(int amount) const = 0;
+private:
+    std::unique_ptr<Approver> next_;
 };
-class Cache final : public Handler {
-    bool tryHandle(const std::string& key) const override {
-        if (key != "local") return false;
-        std::cout << "cache hit\n";
+
+class LimitApprover final : public Approver {
+public:
+    LimitApprover(std::string name, int limit)
+        : name_(std::move(name)), limit_(limit) {}
+protected:
+    bool tryApprove(int amount) const override {
+        if (amount > limit_) return false; // 超过权限，让后继尝试
+        std::cout << name_ << " approves " << amount << '\n';
         return true;
     }
+private:
+    std::string name_;
+    int limit_;
 };
-class Repository final : public Handler {
-    bool tryHandle(const std::string& key) const override {
-        if (key != "remote") return false;
-        std::cout << "repository hit\n";
-        return true;
-    }
-};
+
 int main() {
-    Cache head;
-    head.setNext(std::make_unique<Repository>());
-    head.handle("local");
-    head.handle("remote");
-    std::cout << std::boolalpha << head.handle("missing") << '\n';
+    auto head = std::make_unique<LimitApprover>("Team lead", 100);
+    auto manager = std::make_unique<LimitApprover>("Manager", 1000);
+    manager->setNext(std::make_unique<LimitApprover>("Director", 10000));
+    head->setNext(std::move(manager)); // 先组装，提交入口不再判断权限
+
+    head->approve(60);
+    head->approve(600);
+    head->approve(6000);
+    if (!head->approve(20000)) std::cout << "No approver\n";
 }
 ```
 
-#### 调用过程、输出与 UML 对应
+输出：
 
-Cache 对应 ConcreteHandler1，Repository 对应 ConcreteHandler2；Handler::next_ 对应 successor。local 在首节点终止，remote 转发一次，missing 返回 false。输出依次为 cache hit、repository hit、false。
+```text
+Team lead approves 60
+Manager approves 600
+Director approves 6000
+No approver
+```
 
-#### 优点、代价与适用边界
+600 元先被组长拒绝，再由经理接手，总监不会收到它；20000 元走完整条链后返回 false。调整顺序发生在组装处，不是在员工提交逻辑中。
 
-优点是接收者可替换、顺序可配置；代价是运行时才知道请求落到哪里，可能无人处理。适合优先级查找、审批、事件冒泡；若只有固定的两个简单分支，直接函数更清晰。
+#### 4. 回头认识标准角色与 UML
 
-#### 与相似模式的区别
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Approver | Handler | 统一入口并保存后继 |
+| LimitApprover 的三个实例 | ConcreteHandler | 各自检查权限 |
+| main | Client | 组装链并提交金额 |
 
-Command 封装“要做什么”，责任链决定“谁来处理”。HTTP 中间件常让多个节点都执行，是责任链的工程变体；GoF 经典示例是找到处理者后停止。
+![Chain of Responsibility 标准角色 UML](assert/chain-of-responsibility.svg)
 
-#### 更深入的 C++ 实现问题
+图中的 successor 对应 next_。图画出不同具体处理者类型，本例用同一个可配置类的三个实例表达不同权限，链的机制相同。 [可编辑 PlantUML 源码](assert/chain-of-responsibility.puml)。
 
-必须明确终止规则、未处理结果和异常策略。共享后继可能形成环；本例用 unique_ptr 表示单向独占链，返回 bool 显式报告未处理。深链会产生递归栈开销，可改循环遍历。
+#### 5. 使用边界与相似模式
 
-#### 一句话记忆
+适合处理者可配置、发送者不应指定接收者的场景；固定的两级判断不必拆成链。需要明确无人处理、节点顺序和是否允许重复处理；链太长也增加排查成本。本例只接受非负演示金额，不实现真实报销政策。
 
-> 让多个处理者依次获得处理请求的机会，使发送者不必指定最终接收者。
+命令模式把“要执行的请求”包装起来，责任链解决“让谁尝试处理”。逐个执行所有检查的流水线可以借用链结构，但与本例找到接手者后停止的语义不同。
+
+**一句话回忆：报销单交给链首，谁有权限谁接手，否则继续往下传。**
 
 ### 02. Command / 命令模式 {#command}
 
-**所属类别：Behavioral。** [速查卡片](Design-Patterns-Cheatsheet.md#command)
+**所属类别：Behavioral / 行为型。** [速查卡片](Design-Patterns-Cheatsheet.md#command)
 
-#### 核心思想
+#### 1. 遥控器不只要开灯，还想撤销刚才的操作
 
-把一次请求封装为对象，使请求可作为参数保存、排队、记录或撤销。
+遥控器按下开灯按钮，直接调用灯的接口就能工作。如果以后想保存按键历史、延迟执行或撤销，就需要把“这次操作”留下来，而不只是立即调用一个函数。
 
-#### 为什么需要：从问题推导结构
+```cpp
+// 思路片段：light 是已经存在的灯。
+light.set(true); // 调用结束后，并没有保存“这次开灯”的信息
+```
 
-菜单、快捷键和宏录制如果直接调用文档的所有修改方法，会重复参数处理，也无法保存“这一次修改”。需要一个具有身份、参数及执行状态的请求对象。
+把每种设备、每种撤销逻辑都塞进遥控器，会让它既管按钮又管设备细节。我们希望遥控器只负责触发与记录，具体命令自己知道该操作哪个设备、如何恢复。
 
-**典型案例：** C++ 文本编辑器把插入操作放入历史记录，支持撤销。
+#### 2. 怎样改造：把一次按键变成可以保存的对象
 
-先让 Receiver 管真实文档；再把插入内容封装到 ConcreteCommand；Invoker 只调用 execute/undo 并保存历史；Client 负责绑定命令和文档。撤销能力需要额外保存旧状态，封装请求本身并不会自动产生撤销。
+命令对象保存接收设备和必要参数，提供 execute；如果业务要求撤销，再提供 undo，并在执行前记录旧状态。遥控器保存已执行命令，撤销时取出最近一条。
 
-#### UML 结构与参与者
+“撤销”不是命令模式自动赠送的能力：必须由每种命令设计可逆操作或保存恢复信息。
 
-![Command 标准角色 UML](assert/command.svg)
-
-Command 定义 execute；ConcreteCommand 保存接收者和请求参数；Receiver 执行业务；Invoker 持有并触发命令；Client 创建和配置命令。
-
-[可编辑 PlantUML 源码](assert/command.puml)。角色图根据参考 PDF 重绘，工程变体见下文。
-
-#### 完整 C++17 示例
+#### 3. 完整 C++17 示例
 
 ```cpp
 #include <iostream>
 #include <memory>
-#include <string>
-#include <utility>
+#include <stdexcept>
 #include <vector>
-class Document {
-    std::string text_;
+
+class Light {
 public:
-    const std::string& text() const { return text_; }
-    void set(std::string s) { text_ = std::move(s); }
+    bool isOn() const { return on_; }
+    void set(bool on) {
+        on_ = on;
+        std::cout << (on_ ? "Light on\n" : "Light off\n");
+    }
+private:
+    bool on_ = false;
 };
+
 struct Command {
     virtual ~Command() = default;
     virtual void execute() = 0;
     virtual void undo() = 0;
 };
-class Insert final : public Command {
-    Document& doc_;
-    std::string addition_, before_;
+
+class SwitchOn final : public Command {
 public:
-    Insert(Document& d, std::string s) : doc_(d), addition_(std::move(s)) {}
+    explicit SwitchOn(Light& light) : light_(light) {}
     void execute() override {
-        before_ = doc_.text();
-        doc_.set(before_ + addition_);
+        wasOn_ = light_.isOn(); // 保存执行前的状态，撤销不一定等于“关灯”
+        light_.set(true);
     }
-    void undo() override { doc_.set(before_); }
+    void undo() override { light_.set(wasOn_); }
+private:
+    Light& light_; // 借用设备；设备须比命令活得更久
+    bool wasOn_ = false;
 };
-class History {
-    std::vector<std::unique_ptr<Command>> commands_;
+
+class Remote {
 public:
-    void run(std::unique_ptr<Command> c) {
-        commands_.reserve(commands_.size() + 1); // 先保证历史能接收命令
-        c->execute();
-        commands_.push_back(std::move(c));
+    void press(std::unique_ptr<Command> command) {
+        if (!command) throw std::invalid_argument("command is required");
+        command->execute(); // 遥控器不知道具体设备如何工作
+        history_.push_back(std::move(command)); // 保存这一次操作
     }
-    void undo() {
-        if (commands_.empty()) return;
-        commands_.back()->undo();
-        commands_.pop_back();
+    void undoLast() {
+        if (history_.empty()) return;
+        history_.back()->undo();
+        history_.pop_back(); // 这条记录已撤销，不再次撤销
     }
+private:
+    std::vector<std::unique_ptr<Command>> history_;
 };
+
 int main() {
-    Document d; // 接收者先构造、后析构
-    History h;
-    h.run(std::make_unique<Insert>(d, "C++"));
-    h.run(std::make_unique<Insert>(d, "17"));
-    std::cout << d.text() << '\n';
-    h.undo();
-    std::cout << d.text() << '\n';
+    Light light; // 先创建设备，后创建借用设备的命令
+    Remote remote;
+    remote.press(std::make_unique<SwitchOn>(light));
+    remote.undoLast();
 }
 ```
 
-#### 调用过程、输出与 UML 对应
+输出：
 
-Document 是 Receiver，Insert 是 ConcreteCommand，History 是 Invoker。两次请求输出 C++17，撤销最后一次后输出 C++；命令持有非拥有引用，声明顺序保证文档覆盖历史生命周期。
-
-#### 优点、代价与适用边界
-
-优点是 UI 与业务解耦、命令可排队和组合；代价是命令对象与历史占用内存，失败与重复执行语义需要设计。适合编辑器、事务任务和宏；只需立即调用一次的函数通常无需命令层。
-
-#### 与相似模式的区别
-
-Strategy 描述可替换的算法，Command 描述一次具体请求；Memento 保存状态快照，可以辅助 Command 撤销，但不负责触发请求。
-
-#### 更深入的 C++ 实现问题
-
-本例只支持线性历史，并在成功执行后入栈。若撤销后再编辑，应清除 redo 分支。异常发生时要保证文档与历史一致；异步队列必须确保 Receiver 比命令活得更久。
-
-#### 原笔记的基础案例与延伸（审核后保留）
-
-> 以下基础代码保留原笔记的另一种表述。裸指针是非拥有引用；shared_ptr 是共享拥有，不应直接据此画独占组合。示例片段没有 main 的部分用于单独编译，不与上文同名类合并。
-
-
----
-
-##### 简单示例
-
-```cpp
-#include <iostream>
-#include <memory>
-using namespace std;
-
-class Receiver {
-public:
-    void action() {
-        cout << "Receiver action\n";
-    }
-};
-
-class Command {
-public:
-    virtual void execute() = 0;
-    virtual ~Command() = default;
-};
-
-class ConcreteCommand : public Command {
-private:
-    Receiver* receiver;
-
-public:
-    ConcreteCommand(Receiver* r) : receiver(r) {}
-
-    void execute() override {
-        receiver->action();
-    }
-};
+```text
+Light on
+Light off
 ```
 
-#### 一句话记忆
+press 接收的是命令对象，真正改变灯状态的是 SwitchOn 对 Light 的调用。灯原来关闭，所以撤销恢复为关闭；如果原来已经亮着，撤销应恢复为亮着。
 
-> 把一次请求封装为对象，使请求可作为参数保存、排队、记录或撤销。
+#### 4. 回头认识标准角色与 UML
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Remote | Invoker | 触发并保存命令 |
+| Command / SwitchOn | Command / ConcreteCommand | 统一操作接口与一次具体开灯请求 |
+| Light | Receiver | 实际控制灯状态 |
+| main | Client | 把设备和命令连接起来 |
+
+![Command 标准角色 UML](assert/command.svg)
+
+图中命令持有接收者的关系，在本例中是引用；Remote 独占历史中的命令对象，却不拥有灯。 [可编辑 PlantUML 源码](assert/command.puml)。
+
+#### 5. 使用边界与相似模式
+
+适合操作需要排队、记录、统一触发或撤销的场景；一次简单调用不必增加对象。真实撤销还涉及重复执行、外部状态变化和失败处理；本例按顺序撤销，不处理设备故障或记录历史时的分配失败。
+
+策略表示“怎样做某类工作”，命令表示“执行这一次工作”。备忘录保存状态，可以帮助命令撤销；转账、发信等外部操作不能简单靠 undo 把世界恢复原状。
+
+**一句话回忆：把一次按键装进对象，遥控器负责触发，命令负责执行和恢复。**
 
 ### 03. Interpreter / 解释器模式 {#interpreter}
 
-**所属类别：Behavioral。** [速查卡片](Design-Patterns-Cheatsheet.md#interpreter)
+**所属类别：Behavioral / 行为型。** [速查卡片](Design-Patterns-Cheatsheet.md#interpreter)
 
-#### 核心思想
+#### 1. 游乐园的优惠规则：成年并且是会员
 
-用对象表示小型语言的语法规则，并递归解释由这些规则组成的句子。
+入口要判断“年龄至少 18 岁，并且是会员”。规则只有这一条时，普通布尔表达式就足够清楚。
 
-#### 为什么需要：从问题推导结构
+```cpp
+// 思路片段：age 和 member 已给定。
+bool eligible = age >= 18 && member;
+```
 
-当条件规则由用户组合时，固定 if/else 不能表示任意嵌套表达式。若每种表达式都在中央 switch 中求值，增加语法会不断修改中央解释器。
+如果系统允许运营人员组合“年龄条件、会员条件、并且、或者”等小规则，我们希望复用每个条件，并把组合结构保存下来；否则各个页面可能重复拼接条件。
 
-**典型案例：** 构建工具解释“变量 + 常量”组成的配置表达式。
+#### 2. 怎样改造：把规则拆成能求值的小表达式
 
-先限定语言 expr := number | variable | expr + expr；把 number 与 variable 作为终结表达式，把加法作为含两个子表达式的非终结表达式；Context 提供变量环境。客户端先构造语法树，再沿树递归求值。
+年龄判断和会员判断是叶子表达式；“并且”是包含两个子表达式的组合节点。整条规则成为一棵树，执行时递归计算。
 
-#### UML 结构与参与者
+这就是解释器模式：为一个小语言的语法建立对象结构，再按该结构解释。本例手工组装表达式树，不实现把用户输入的字符串解析成树的过程。
+
+#### 3. 完整 C++17 示例
+
+```cpp
+#include <iostream>
+
+struct VisitorInfo { int age; bool member; }; // 求值所需的环境
+
+struct Expression {
+    virtual ~Expression() = default;
+    virtual bool evaluate(const VisitorInfo& info) const = 0;
+};
+
+class AgeAtLeast final : public Expression {
+public:
+    explicit AgeAtLeast(int minimum) : minimum_(minimum) {}
+    bool evaluate(const VisitorInfo& info) const override {
+        return info.age >= minimum_;
+    }
+private:
+    int minimum_;
+};
+
+class IsMember final : public Expression {
+public:
+    bool evaluate(const VisitorInfo& info) const override { return info.member; }
+};
+
+class And final : public Expression {
+public:
+    And(const Expression& left, const Expression& right)
+        : left_(left), right_(right) {}
+    bool evaluate(const VisitorInfo& info) const override {
+        return left_.evaluate(info) && right_.evaluate(info); // 递归解释两个条件
+    }
+private:
+    const Expression& left_; // 借用子表达式，子表达式须先创建且保持存活
+    const Expression& right_;
+};
+
+int main() {
+    AgeAtLeast adult(18);
+    IsMember member;
+    And rule(adult, member); // 组装的就是“成年 AND 会员”的语法树
+    std::cout << std::boolalpha;
+    std::cout << "Adult member: " << rule.evaluate({20, true}) << '\n';
+    std::cout << "Young member: " << rule.evaluate({16, true}) << '\n';
+}
+```
+
+输出：
+
+```text
+Adult member: true
+Young member: false
+```
+
+rule 先问 adult，再按逻辑与的短路规则决定是否询问 member。把输入换成 16 岁会员时，年龄条件失败，整条规则为 false。增加 Or 组合不需要重写现有叶子条件。
+
+#### 4. 回头认识标准角色与 UML
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Expression | AbstractExpression | 约定求值接口 |
+| AgeAtLeast / IsMember | TerminalExpression | 读取环境并判断一个条件 |
+| And | NonterminalExpression | 组合并递归解释子表达式 |
+| VisitorInfo | Context | 提供年龄和会员数据 |
 
 ![Interpreter 标准角色 UML](assert/interpreter.svg)
 
-AbstractExpression 定义 interpret；TerminalExpression 解释叶子；NonterminalExpression 组合子表达式；Context 提供外部环境；Client 创建并求值表达式树。
+图中组合节点引用子表达式，和 And 保存左右表达式相对应。本例的终结条件内部含一个常量阈值，但不再包含可递归求值的子表达式。 [可编辑 PlantUML 源码](assert/interpreter.puml)。
 
-[可编辑 PlantUML 源码](assert/interpreter.puml)。角色图根据参考 PDF 重绘，工程变体见下文。
+#### 5. 使用边界与相似模式
 
-#### 完整 C++17 示例
+适合规模小、语法稳定且需要组合的规则语言；一条固定条件不必建树。复杂语言还需要分词、解析、类型与错误检查，节点过多会带来类和对象开销，应考虑成熟解析器或规则引擎。
 
-```cpp
-#include <iostream>
-#include <memory>
-#include <string>
-#include <unordered_map>
-#include <utility>
-using Context = std::unordered_map<std::string, int>;
-struct Expression {
-    virtual ~Expression() = default;
-    virtual int interpret(const Context& c) const = 0;
-};
-class Number final : public Expression {
-    int value_;
-public:
-    explicit Number(int n) : value_(n) {}
-    int interpret(const Context&) const override { return value_; }
-};
-class Variable final : public Expression {
-    std::string name_;
-public:
-    explicit Variable(std::string n) : name_(std::move(n)) {}
-    int interpret(const Context& c) const override { return c.at(name_); }
-};
-class Add final : public Expression {
-    std::unique_ptr<Expression> left_, right_;
-public:
-    Add(std::unique_ptr<Expression> l, std::unique_ptr<Expression> r)
-        : left_(std::move(l)), right_(std::move(r)) {}
-    int interpret(const Context& c) const override {
-        return left_->interpret(c) + right_->interpret(c);
-    }
-};
-int main() {
-    Context c{{"jobs", 4}};
-    Add tree(std::make_unique<Variable>("jobs"), std::make_unique<Number>(2));
-    std::cout << tree.interpret(c) << '\n';
-}
-```
+组合模式关注树形对象的统一操作，解释器进一步给这棵树赋予语言语义。策略替换完整算法，而这里将一条规则拆成可组合的语法节点。
 
-#### 调用过程、输出与 UML 对应
-
-Number/Variable 是 TerminalExpression，Add 是 NonterminalExpression。树为 jobs + 2：Variable 从 Context 得到 4，Number 得到 2，Add 输出 6。unique_ptr 保证递归销毁语法树。
-
-#### 优点、代价与适用边界
-
-优点是简单语法可直接映射成类、组合规则容易；代价是语法越多类越多，逐节点虚调用可能慢。适合小 DSL、简单过滤表达式；完整 C++ 解析器宜使用成熟解析技术与 AST 工具。
-
-#### 与相似模式的区别
-
-Composite 解释树的结构，Interpreter 为这棵树赋予文法与求值语义。Visitor 可以把求值、打印等操作从 AST 节点中分离。解析文本和解释 AST 是不同阶段。
-
-#### 更深入的 C++ 实现问题
-
-PDF 中 interpret(): Context 是示意性标注，并非普遍返回类型；本例 interpret(const Context&) 返回 int。手工建树只展示解释阶段，不宣称已实现词法/语法分析。缺失变量用 at 抛出异常；整数溢出在实际语言中应定义规则。
-
-#### 一句话记忆
-
-> 用对象表示小型语言的语法规则，并递归解释由这些规则组成的句子。
+**一句话回忆：把一条规则拼成表达式树，让每个节点解释自己那一小部分。**
 
 ### 04. Iterator / 迭代器模式 {#iterator}
 
-**所属类别：Behavioral。** [速查卡片](Design-Patterns-Cheatsheet.md#iterator)
+**所属类别：Behavioral / 行为型。** [速查卡片](Design-Patterns-Cheatsheet.md#iterator)
 
-#### 核心思想
+#### 1. 两个人同时翻同一张播放列表
 
-在不暴露聚合对象内部表示的前提下，提供顺序访问元素的方法。
+播放列表里有两首歌。想从头到尾读取它们，最简单的办法是用下标。
 
-#### 为什么需要：从问题推导结构
+```cpp
+// 思路片段：songs 是歌曲数组。
+for (std::size_t i = 0; i < songs.size(); ++i) play(songs[i]);
+```
 
-若客户端直接索引内部 vector，未来改为分块存储或过滤视图就会破坏调用者。遍历位置也不应该保存在仓库里，否则两个遍历者互相干扰。
+如果列表以后不再直接公开数组，调用者就不该依赖内部存储；而且两个人浏览同一列表时，应各自记住翻到了哪首，不应该共享一个全局位置。
 
-**典型案例：** 遥测样本仓库对客户端提供只读遍历，而隐藏存储容器。
+#### 2. 怎样改造：把“当前位置”放到独立的游标里
 
-把当前位置拆到 ConcreteIterator；Aggregate 提供创建迭代器的入口；每个迭代器保存自己的游标。客户端只使用 done/value/next，不访问存储布局。
+播放列表保存歌曲，迭代器只保存列表引用和自己的下标，提供 hasNext、next。创建两个迭代器，就有两个互不干扰的位置。
 
-#### UML 结构与参与者
+迭代器模式把遍历进度从集合本身分离，让调用者按统一方式前进，而不需要读写集合的内部字段。
+
+#### 3. 完整 C++17 示例
+
+```cpp
+#include <cstddef>
+#include <initializer_list>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+class Playlist {
+    std::vector<std::string> songs_; // 存储细节不向调用者公开
+public:
+    explicit Playlist(std::initializer_list<std::string> songs) : songs_(songs) {}
+
+    class Iterator {
+    public:
+        explicit Iterator(const Playlist& playlist) : playlist_(playlist) {}
+        bool hasNext() const { return position_ < playlist_.songs_.size(); }
+        const std::string& next() {
+            if (!hasNext()) throw std::out_of_range("end of playlist");
+            return playlist_.songs_[position_++]; // 先返回当前项，再前进
+        }
+    private:
+        const Playlist& playlist_; // 不复制歌曲，也不拥有播放列表
+        std::size_t position_ = 0; // 每个迭代器有自己的位置
+    };
+
+    Iterator iterator() const { return Iterator(*this); }
+};
+
+int main() {
+    Playlist songs{"Morning", "Evening"};
+    auto alice = songs.iterator();
+    auto bob = songs.iterator();
+    std::cout << alice.next() << '\n';
+    std::cout << alice.next() << '\n';
+    std::cout << bob.next() << '\n'; // Alice 已读完，Bob 仍从第一首开始
+}
+```
+
+输出：
+
+```text
+Morning
+Evening
+Morning
+```
+
+alice 的两次 next 只改变它自己的 position_，bob 的 position_ 仍是 0。列表内容只有一份，游标却可以有多份；调用者无需直接访问 songs_。
+
+#### 4. 回头认识标准角色与 UML
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Playlist | Aggregate / ConcreteAggregate | 保存集合并创建游标 |
+| Playlist::Iterator | Iterator / ConcreteIterator | 保存独立进度并提供遍历操作 |
+| main | Client | 通过游标读取元素 |
 
 ![Iterator 标准角色 UML](assert/iterator.svg)
 
-Aggregate 创建 Iterator；ConcreteAggregate 提供具体元素；Iterator 定义遍历协议；ConcreteIterator 保存位置和聚合对象引用；Client 驱动遍历。
+图中抽象集合与抽象迭代器在本例各合并为一个具体类型，没有强行为只有一种存储的示例增加虚基类。 [可编辑 PlantUML 源码](assert/iterator.puml)。
 
-[可编辑 PlantUML 源码](assert/iterator.puml)。角色图根据参考 PDF 重绘，工程变体见下文。
+#### 5. 使用边界与相似模式
 
-#### 完整 C++17 示例
+适合隐藏集合结构、提供多种遍历或并行维护多个位置。游标引用的集合必须存活；真实可变集合还要约定插入删除后哪些迭代器失效。本例没有修改歌曲的接口，next 越界会抛异常。
 
-```cpp
-#include <iostream>
-#include <memory>
-#include <stdexcept>
-#include <vector>
-struct Iterator {
-    virtual ~Iterator() = default;
-    virtual bool done() const = 0;
-    virtual int value() const = 0;
-    virtual void next() = 0;
-};
-struct Aggregate {
-    virtual ~Aggregate() = default;
-    virtual std::unique_ptr<Iterator> createIterator() const = 0;
-};
-class Samples final : public Aggregate {
-    std::vector<int> data_{10, 20, 30};
-    class Cursor final : public Iterator {
-        const Samples& source_;
-        std::size_t index_ = 0;
-    public:
-        explicit Cursor(const Samples& s) : source_(s) {}
-        bool done() const override { return index_ >= source_.data_.size(); }
-        int value() const override { return source_.data_.at(index_); }
-        void next() override { if (!done()) ++index_; }
-    };
-public:
-    std::unique_ptr<Iterator> createIterator() const override {
-        return std::make_unique<Cursor>(*this);
-    }
-};
-int main() {
-    Samples s;
-    auto it = s.createIterator();
-    for (; !it->done(); it->next()) std::cout << it->value() << '\n';
-}
-```
+这是说明机制的教学游标，不是满足标准迭代器要求的完整 STL 实现。实际 C++ 项目通常直接使用容器迭代器和范围 for；访问者则解决“对不同具体元素执行不同操作”，可与迭代器配合。
 
-#### 调用过程、输出与 UML 对应
-
-Samples 是 ConcreteAggregate，嵌套 Cursor 是 ConcreteIterator。输出 10、20、30；at 检查边界。聚合对象只读，游标分别属于迭代器；创建两个游标不会共享当前位置。
-
-#### 优点、代价与适用边界
-
-优点是遍历状态独立、表示被隐藏；代价是失效规则和边界协议更复杂。适合自定义集合、视图、多个并行遍历；标准容器优先使用 begin/end，避免重复造轮子。
-
-#### 与相似模式的区别
-
-Visitor 关注对不同类型元素执行操作，Iterator 关注取出元素；两者可以一起使用。范围 for 是语法，容器满足迭代器协议才是其背后的设计。
-
-#### 更深入的 C++ 实现问题
-
-PDF 的 createIterator(): Context 和 next(): Context 不应机械理解为具体 API。本例创建 unique_ptr<Iterator>；next 只推进游标，value 返回元素。示例在遍历期间不修改集合，迭代器不能超过集合生命周期。
-
-#### 一句话记忆
-
-> 在不暴露聚合对象内部表示的前提下，提供顺序访问元素的方法。
+**一句话回忆：列表管歌曲，迭代器管“我读到哪一首”。**
 
 ### 05. Mediator / 中介者模式 {#mediator}
 
-**所属类别：Behavioral。** [速查卡片](Design-Patterns-Cheatsheet.md#mediator)
+**所属类别：Behavioral / 行为型。** [速查卡片](Design-Patterns-Cheatsheet.md#mediator)
 
-#### 核心思想
+#### 1. 两架飞机都想降落，谁来分配跑道？
 
-把多个对象的交互规则集中到中介对象，使同事对象不必彼此直接引用。
-
-#### 为什么需要：从问题推导结构
-
-若每个控件知道所有其他控件，n 个控件可能出现接近 n² 的联系；改交互规则时要跨越许多类。控件应该报告事件，而不应该决定整个对话框的业务流程。
-
-**典型案例：** 配置对话框中，复选框控制应用按钮是否可用。
-
-让 Colleague 只认识 Mediator；具体中介者持有控件引用并解释事件；控件保留自己的状态。复选框报告 changed，中介者决定更新按钮。
-
-#### UML 结构与参与者
-
-![Mediator 标准角色 UML](assert/mediator.svg)
-
-Mediator 定义通知入口；ConcreteMediator 集中协调规则；Colleague 引用中介者；ConcreteColleague 报告事件并接受更新。
-
-[可编辑 PlantUML 源码](assert/mediator.puml)。角色图根据参考 PDF 重绘，工程变体见下文。
-
-#### 完整 C++17 示例
+机场只有一条跑道。飞机 A、B 都需要降落，如果各架飞机互相询问“你是否正在用跑道”，飞机越多，彼此之间的通信关系就越复杂。
 
 ```cpp
-#include <iostream>
-#include <stdexcept>
-class Colleague;
-struct Mediator {
-    virtual ~Mediator() = default;
-    virtual void changed(const Colleague& sender) = 0;
-};
-class Colleague {
-protected:
-    Mediator& mediator_;
-public:
-    explicit Colleague(Mediator& m) : mediator_(m) {}
-    virtual ~Colleague() = default;
-};
-class CheckBox final : public Colleague {
-    bool checked_ = false;
-public:
-    using Colleague::Colleague;
-    bool checked() const { return checked_; }
-    void check(bool b) { checked_ = b; mediator_.changed(*this); }
-};
-class Button final : public Colleague {
-    bool enabled_ = false;
-public:
-    using Colleague::Colleague;
-    void enable(bool b) { enabled_ = b; }
-    bool enabled() const { return enabled_; }
-};
-class Dialog final : public Mediator {
-    CheckBox* check_ = nullptr;
-    Button* button_ = nullptr;
-public:
-    void bind(CheckBox& c, Button& b) { check_ = &c; button_ = &b; }
-    void changed(const Colleague& sender) override {
-        if (!check_ || !button_) throw std::logic_error("unbound dialog");
-        if (&sender == check_) button_->enable(check_->checked());
-    }
-};
-int main() {
-    Dialog d;
-    CheckBox c(d);
-    Button b(d);
-    d.bind(c, b);
-    c.check(true);
-    std::cout << std::boolalpha << b.enabled() << '\n';
-}
+// 思路片段：把协调规则写进飞机，会让它依赖其他飞机。
+if (!planeA.isLanding() && !planeB.isLanding()) planeC.land();
 ```
 
-#### 调用过程、输出与 UML 对应
+增加飞机时，不应该修改每架飞机的降落代码。我们需要一个地方统一管理跑道占用，而不是让每架飞机维护对所有同伴的判断。
 
-Dialog 是 ConcreteMediator，CheckBox/Button 是两个 ConcreteColleague。check(true) 经 changed 让按钮启用，输出 true；按钮没有复选框引用，复选框也不知道按钮。
+#### 2. 怎样改造：由塔台集中协调，而不是让飞机两两协商
 
-#### 优点、代价与适用边界
+飞机把降落请求交给 Tower；Tower 知道跑道是否占用，决定放行或等待。飞机只认识塔台，不认识其他飞机。
 
-优点是交互规则集中、控件可复用；代价是中介者可能变成巨型对象。适合 GUI 联动、房间会话调度；彼此独立的控件无需额外中介者。
+中介者模式把一组对象之间的交互规则集中到一个协调者中。本例是单跑道的同步演示，不实现真实的航空调度。
 
-#### 与相似模式的区别
-
-Observer 传播状态变化，Mediator 决定对象之间如何协作。Facade 通常向外提供子系统入口，而同事主动向中介者报告事件。
-
-#### 更深入的 C++ 实现问题
-
-通知与更新要避免相互触发形成死循环。本例 setEnabled 不再次发事件；非拥有引用避免同事和中介者共享指针循环。中介者绑定完成后才允许触发事件。
-
-#### 一句话记忆
-
-> 把多个对象的交互规则集中到中介对象，使同事对象不必彼此直接引用。
-
-### 06. Memento / 备忘录模式 {#memento}
-
-**所属类别：Behavioral。** [速查卡片](Design-Patterns-Cheatsheet.md#memento)
-
-#### 核心思想
-
-在保持封装的前提下保存对象的内部状态，使它以后可以恢复到该状态。
-
-#### 为什么需要：从问题推导结构
-
-如果历史管理器直接读取对象的所有私有字段，它就依赖对象内部布局。修改内部表示会迫使历史管理器同步改动，还会让外部可以伪造不合法状态。
-
-**典型案例：** 编辑器保存一次文本状态，并在修改后恢复。
-
-让 Originator 自己生成 Memento；快照内部内容对 Caretaker 不可见；Caretaker 只保存和交还快照；恢复时仍由 Originator 解释。
-
-#### UML 结构与参与者
-
-![Memento 标准角色 UML](assert/memento.svg)
-
-Originator 知道状态语义、创建和恢复快照；Memento 封装状态；Caretaker 管快照的保存期限与历史顺序，不修改快照内容。
-
-[可编辑 PlantUML 源码](assert/memento.puml)。角色图根据参考 PDF 重绘，工程变体见下文。
-
-#### 完整 C++17 示例
+#### 3. 完整 C++17 示例
 
 ```cpp
 #include <iostream>
 #include <string>
 #include <utility>
-#include <vector>
-class Editor {
-    std::string text_;
+
+class Tower {
 public:
-    class Memento {
-        std::string text_;
-        explicit Memento(std::string s) : text_(std::move(s)) {}
-        friend class Editor;
-    public:
-        Memento(const Memento&) = default;
-        Memento& operator=(const Memento&) = default;
-    };
-    void write(std::string s) { text_ = std::move(s); }
-    const std::string& text() const { return text_; }
-    Memento save() const { return Memento(text_); }
-    void restore(const Memento& m) { text_ = m.text_; }
-};
-class History {
-    std::vector<Editor::Memento> snapshots_;
-public:
-    void remember(const Editor& e) { snapshots_.push_back(e.save()); }
-    void undo(Editor& e) {
-        if (snapshots_.empty()) return;
-        e.restore(snapshots_.back());
-        snapshots_.pop_back();
+    bool requestLanding(const std::string& flight) {
+        if (!occupant_.empty()) {
+            std::cout << flight << ": wait\n";
+            return false;
+        }
+        occupant_ = flight; // 放行与登记放在同一处，避免各飞机各说各话
+        return true;
     }
+    void releaseRunway(const std::string& flight) {
+        if (occupant_ == flight) occupant_.clear(); // 只有占用者可释放
+    }
+private:
+    std::string occupant_;
 };
+
+class Plane {
+public:
+    Plane(std::string flight, Tower& tower)
+        : flight_(std::move(flight)), tower_(tower) {}
+    void land() {
+        if (tower_.requestLanding(flight_)) {
+            std::cout << flight_ << ": landing\n";
+        }
+    }
+    void leaveRunway() { tower_.releaseRunway(flight_); }
+private:
+    std::string flight_;
+    Tower& tower_; // 借用塔台，不保存其他飞机的地址
+};
+
 int main() {
-    Editor e;
-    History h;
-    e.write("draft");
-    h.remember(e);
-    e.write("final");
-    h.undo(e);
-    std::cout << e.text() << '\n';
+    Tower tower; // 塔台先创建，比飞机活得久
+    Plane a("A", tower);
+    Plane b("B", tower);
+    a.land();
+    b.land();        // 塔台知道跑道已被 A 占用
+    a.leaveRunway();
+    b.land();        // 释放后才允许 B 进入
 }
 ```
 
-#### 调用过程、输出与 UML 对应
+输出：
 
-Editor 对应 Originator，History 对应 Caretaker。History 能复制快照但不能读取其中 text_；恢复后输出 draft。C++ 的嵌套类不会自动让外部类访问其私有成员，因此显式声明 friend。
+```text
+A: landing
+B: wait
+B: landing
+```
 
-#### 优点、代价与适用边界
+B 不需要知道占用者是 A，只根据塔台的答复等待。修改放行规则时主要修改 Tower，而不是在每架飞机中复制协调逻辑；加入飞机的组装代码仍然需要配置塔台。
 
-优点是撤销与封装兼顾；代价是复制大量状态耗内存、跨版本恢复需兼容。适合小型文档撤销和检查点；不可复制的外部设备状态不能靠内存快照直接恢复。
+#### 4. 回头认识标准角色与 UML
 
-#### 与相似模式的区别
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Tower | Mediator / ConcreteMediator | 保存共享状态并决定是否放行 |
+| Plane 的 A、B 实例 | Colleague | 经由中介者协调访问跑道 |
 
-Prototype 创建一个新对象，Memento 恢复已有对象。Command 记录行为，Memento 记录状态；状态快照不等于数据库持久化或事务回滚。
+![Mediator 标准角色 UML](assert/mediator.svg)
 
-#### 更深入的 C++ 实现问题
+图中同事对象与中介者的连接，对应 Plane 保存 Tower 引用；本例合并了抽象与具体中介者，并用航班名表示当前占用者，不要求塔台拥有飞机对象。 [可编辑 PlantUML 源码](assert/mediator.puml)。
 
-本例用嵌套类的私有状态和 friend Editor 实现宽接口/窄接口分离。实际快照应带来源标识，避免把 A 文档快照恢复到 B；文件句柄、远端副作用和锁通常不属于可直接复制的状态。
+#### 5. 使用边界与相似模式
 
-#### 一句话记忆
+适合交互规则分散、对象互相依赖太多的场景。代价是中介者可能越来越庞大，应按业务范围拆分。示例没有等待队列、公平性、重试调度或并发锁，也未处理重复申请等完整航班状态。
 
-> 在保持封装的前提下保存对象的内部状态，使它以后可以恢复到该状态。
+观察者侧重广播事件、接收者各自响应；本例塔台决定哪个请求可以通过，是协调规则。外观给外部提供简化入口，中介者主要处理系统内部对象之间的交互。
+
+**一句话回忆：飞机不彼此打听，统一让塔台决定谁能用跑道。**
+
+### 06. Memento / 备忘录模式 {#memento}
+
+**所属类别：Behavioral / 行为型。** [速查卡片](Design-Patterns-Cheatsheet.md#memento)
+
+#### 1. 写错一段文字，能回到编辑前吗？
+
+编辑器里原本是 Hello，追加 world 后想恢复原状。保存一份旧文本就能做到，但如果外部历史记录直接操作编辑器的所有内部字段，封装就被打破了。
+
+```cpp
+// 思路片段：只适用于把文本状态公开给外部的简单写法。
+auto oldText = editor.text;
+editor.text += " world";
+editor.text = oldText;
+```
+
+编辑器以后还可能保存光标、选择区域等状态。我们希望由编辑器自己决定“哪些数据才是一份完整快照”，历史管理者只负责保存和交还。
+
+#### 2. 怎样改造：编辑器制作快照，历史记录不解释快照
+
+Editor 提供 save 和 restore；Snapshot 包装状态，内容对外隐藏。外部保存 Snapshot，但不逐字段恢复编辑器。
+
+备忘录模式让对象在不向外暴露内部表示的情况下，保存并恢复自己的状态。
+
+#### 3. 完整 C++17 示例
+
+```cpp
+#include <iostream>
+#include <string>
+#include <vector>
+
+class Editor {
+public:
+    class Snapshot {
+        friend class Editor; // 只有编辑器知道如何制作和解释快照
+        explicit Snapshot(std::string text) : text_(text) {}
+        std::string text_; // 默认 private；历史管理者不能读写它
+    };
+
+    void append(const std::string& text) { text_ += text; }
+    Snapshot save() const { return Snapshot(text_); } // 值拷贝，与后续修改隔离
+    void restore(const Snapshot& snapshot) { text_ = snapshot.text_; }
+    void show() const { std::cout << text_ << '\n'; }
+
+private:
+    std::string text_;
+};
+
+int main() {
+    Editor editor;
+    editor.append("Hello");
+
+    std::vector<Editor::Snapshot> history;
+    history.push_back(editor.save()); // 历史只保存，不读取快照内部字段
+
+    editor.append(" world");
+    editor.show();
+    editor.restore(history.back());  // 对象自己恢复，不由外部逐项改字段
+    editor.show();
+}
+```
+
+输出：
+
+```text
+Hello world
+Hello
+```
+
+快照保留的是修改前的独立文本，追加操作不会同步改变它。history 不需要知道 Editor 里还有哪些字段，快照格式变化主要由 Editor 内部处理。
+
+#### 4. 回头认识标准角色与 UML
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Editor | Originator | 产生并恢复自身状态 |
+| Editor::Snapshot | Memento | 封装一次状态快照 |
+| main 中的 history | Caretaker | 保存快照而不解释内容 |
+
+![Memento 标准角色 UML](assert/memento.svg)
+
+图中外部管理者保存 Memento 的关系，对应 history；Editor 与嵌套 Snapshot 的访问授权保证恢复逻辑留在原对象内部。 [可编辑 PlantUML 源码](assert/memento.puml)。
+
+#### 5. 使用边界与相似模式
+
+适合撤销、检查点和有限状态回退。大对象频繁完整复制可能耗费内存，可考虑增量记录；需要约定快照属于哪个对象、哪些字段需恢复。本例只保存文本，不做跨对象快照校验、持久化或多级撤销栈。
+
+命令保存操作，备忘录保存状态，两者可配合实现撤销；原型从旧对象创建新对象，而本例恢复的是同一个 Editor。快照也不会自动撤销已经发生的外部 I/O。
+
+**一句话回忆：编辑器自己封存状态，历史只替它保管，恢复时原样交还。**
 
 ### 07. Observer / 观察者模式 {#observer}
 
 **所属类别：Behavioral / 行为型。** [速查卡片](Design-Patterns-Cheatsheet.md#observer)
 
-先记住一个具体问题：**温度改变后，显示面板和报警模块都要收到消息，传感器怎样不依赖这些模块的具体类型？**
+#### 1. 新闻社发新闻：谁订阅，就通知谁
 
-#### 1. 从直接调用两个模块开始
+新闻社发布一条新闻，有人想在手机上看到，有人想收到邮件。以后还可能增加网站订阅者，也有人随时取消订阅。
 
-最容易想到的方式是：传感器修改温度之后，逐个调用相关模块。
+最直接的实现是发布时固定调用各个接收者：
 
 ```cpp
-// 演示片段：假设 display 和 alarm 已存在，并各自提供 update(int)。
-void onTemperatureChanged(int temperature) {
-    display.update(temperature);
-    alarm.update(temperature);
+// 演示片段：phone、mailbox 都已存在，并提供 receive(string)。
+void publish(const std::string& headline) {
+    phone.receive(headline);
+    mailbox.receive(headline);
+    // 新增网站接收者时，还得回来增加一次调用。
 }
 ```
 
-如果系统固定只有这两个模块，这样非常直接。
+如果接收者固定，直接调用没有问题；但接收者不断变化时，新闻社不应该每次都修改发布代码，也不应该继续通知已经退订的人。
 
-#### 2. 新需求带来的问题：接收者会增加或退出
+#### 2. 怎样改造：维护名单，不写死接收者
 
-现在又增加了记录模块，显示窗口还可以关闭。如果传感器每次都直接调用具体模块，就必须随这些变化修改代码：新增一个模块要增加一次调用，关闭窗口还要避免继续访问已经销毁的显示对象。
-
-我们想把两个问题分开：传感器负责产生温度数据；哪些模块需要接收数据，由它们的注册和退订决定。
-
-#### 3. 逐步改造：把固定调用改成订阅名单
-
-第一步，规定统一的通知入口 `update(int)`。显示和报警模块各自实现它：收到同一个温度后，可以做不同的事情。
-
-第二步，传感器保存一份订阅名单，只知道这些对象都有 update，不需要知道显示界面的具体类。
-
-第三步，用 `attach()` 注册，用 `detach()` 退订；温度更新时，传感器遍历名单并调用 update。
+规定所有订阅者提供 `receive(标题)`；新闻社只保存订阅名单。`subscribe()` 加入名单，`unsubscribe()` 移出名单，`publish()` 把消息交给名单里的每一个接收者。
 
 ```text
-显示模块 ──注册──┐
-                ├→ Sensor 的订阅名单
-报警模块 ──注册──┘
+手机、邮箱 → 各自订阅 NewsAgency
 
-Sensor::set(25)
-    → 更新温度
-    → Display::update(25)
-    → Alarm::update(25)
+NewsAgency.publish("Library opens")
+    ├→ Phone.receive(...)   显示新闻
+    └→ Mailbox.receive(...) 发送邮件（示例只打印文字）
 ```
 
-**一个对象发生变化，自动通知多个已订阅对象，这就是观察者模式。** “观察”不是接收者不停地询问有没有变化，而是本例中的传感器主动发出通知。
+**一个对象发出变化通知，多个已订阅对象分别响应，就是观察者模式。** 不需要新闻社了解手机怎样显示、邮箱怎样发信；它只负责按名单通知。
 
-#### 4. 完整 C++17 示例：先看清通知机制
+#### 3. 完整 C++17 示例：跟着订阅与退订看输出
 
-本例同步执行，使用非拥有指针保存订阅关系。约定：订阅者须在订阅期间存活，销毁前退订；回调中不增删订阅、不销毁订阅者、不递归触发通知。这样可以先看清协作过程，再阅读后面的生命周期改进。
+这是单线程、同步通知的教学版本。名单中的指针只借用对象；订阅期间对象必须存活，销毁前应退订。回调中不增删订阅、不销毁接收者，也不递归发布，避免本例没有处理的迭代失效和重入问题。
 
 ```cpp
 #include <algorithm>
 #include <iostream>
+#include <string>
 #include <vector>
 
-struct Observer {
-    virtual ~Observer() = default;
-    virtual void update(int temperature) = 0;
+// 共同接口：收到新闻后怎样响应，由每个订阅者自己实现。
+struct Subscriber {
+    virtual ~Subscriber() = default;
+    virtual void receive(const std::string& headline) = 0;
 };
 
-class Sensor {
+class NewsAgency {
 public:
-    void attach(Observer& observer) {
-        auto found = std::find(observers_.begin(), observers_.end(), &observer);
-        if (found == observers_.end()) {
-            observers_.push_back(&observer);
+    void subscribe(Subscriber& subscriber) {
+        auto found = std::find(subscribers_.begin(), subscribers_.end(), &subscriber);
+        if (found == subscribers_.end()) { // 同一个对象不重复登记
+            subscribers_.push_back(&subscriber);
         }
     }
 
-    void detach(Observer& observer) {
-        auto end = std::remove(observers_.begin(), observers_.end(), &observer);
-        observers_.erase(end, observers_.end());
+    void unsubscribe(Subscriber& subscriber) {
+        auto end = std::remove(subscribers_.begin(), subscribers_.end(), &subscriber);
+        subscribers_.erase(end, subscribers_.end()); // 从名单移除，不销毁接收者
     }
 
-    void set(int temperature) {
-        temperature_ = temperature;
-        notify();
+    void publish(const std::string& headline) {
+        for (Subscriber* subscriber : subscribers_) {
+            subscriber->receive(headline); // 核心：只认接口，不判断手机还是邮箱
+        }
     }
 
 private:
-    void notify() {
-        for (Observer* observer : observers_) {
-            observer->update(temperature_);
-        }
-    }
-
-    int temperature_ = 0;
-    std::vector<Observer*> observers_; // 只借用对象，不负责 delete
+    std::vector<Subscriber*> subscribers_; // 非拥有关系，不能在这里 delete
 };
 
-class Display final : public Observer {
+class Phone final : public Subscriber {
 public:
-    void update(int temperature) override {
-        std::cout << "display: " << temperature << " C\n";
+    void receive(const std::string& headline) override {
+        std::cout << "Phone: " << headline << '\n';
     }
 };
 
-class Alarm final : public Observer {
+class Mailbox final : public Subscriber {
 public:
-    void update(int temperature) override {
-        if (temperature >= 30) {
-            std::cout << "alarm: high temperature\n";
-        }
+    void receive(const std::string& headline) override {
+        std::cout << "Mailbox: " << headline << '\n'; // 模拟发信，没有网络请求
     }
 };
 
 int main() {
-    Display display;
-    Alarm alarm;
-    Sensor sensor;
+    Phone phone;
+    Mailbox mailbox;
+    NewsAgency agency; // 接收者先创建，因此会比新闻社更晚销毁
 
-    sensor.attach(display);
-    sensor.attach(alarm);
-    sensor.set(25);
-    sensor.set(30);
+    agency.subscribe(phone);
+    agency.subscribe(mailbox);
+    agency.publish("Library opens"); // 第一条新闻：两人都收到
 
-    sensor.detach(display);
-    sensor.set(35);
-    sensor.detach(alarm);
+    agency.unsubscribe(mailbox);
+    agency.publish("Concert tonight"); // 第二条新闻：只有手机收到
+
+    agency.unsubscribe(phone); // 示例中显式解除剩余订阅
 }
 ```
 
 输出：
 
 ```text
-display: 25 C
-display: 30 C
-alarm: high temperature
-alarm: high temperature
+Phone: Library opens
+Mailbox: Library opens
+Phone: Concert tonight
 ```
 
-| 调用 | 通知发给谁 | 为什么出现这些输出 |
-| --- | --- | --- |
-| `set(25)` | Display、Alarm | 显示输出 25，报警收到 25 但不满足报警条件 |
-| `set(30)` | Display、Alarm | 显示输出 30，报警输出高温信息 |
-| `detach(display)` | 不产生温度通知 | 只从名单中移除显示模块 |
-| `set(35)` | Alarm | 显示已退订，只有报警输出 |
+第一次发布时名单里有两个对象，因此调用两次 receive；邮箱退订后，第二次名单里只剩手机。**继承 Subscriber 只代表“能收消息”，调用 subscribe 才代表“已经订阅”。**
 
-这里是 Sensor 对 update 的调用触发了接收者行为，**继承 Observer 本身不会自动订阅**，必须调用 attach。通知也不等于必定输出：Alarm 在 25°C 时收到了通知，只是选择不报警。
+以后新增网站接收者，实现 Subscriber 并注册即可。新闻社的 publish 不需要增加“如果是网站就……”的分支，组装订阅关系的代码仍需更新。
 
-增加记录模块时，新类实现 Observer，再在组装代码中调用 attach 即可；Sensor 不需要增加“调用记录模块”的专门分支。它只负责通知，不规定各个接收者如何响应。
+#### 4. 从代码看几个容易误解的地方
 
-#### 5. C++ 语法与生命周期分别在解决什么问题
+| 代码或动作 | 真正含义 |
+| --- | --- |
+| `Subscriber&` 参数 | 要求传入一个实际接收者，再取地址记入名单 |
+| 通过指针调用虚函数 receive | 运行时进入 Phone 或 Mailbox 的实现 |
+| remove 后再 erase | 前者整理保留项，后者真正缩短 vector；不删除接收者对象 |
+| publish 逐个调用 receive | 同步执行，不会自动创建后台线程 |
+| unsubscribe | 解除关系，不是销毁对象，也不是撤回已经送达的消息 |
 
-`Observer&` 参数要求调用者传入一个实际对象；`&observer` 取得其地址，保存在名单中。通过 `Observer*` 调用虚函数 update，运行时会执行 Display 或 Alarm 的具体实现。
-
-`std::remove` 把需要保留的指针移动到前面并返回新的逻辑终点，`erase` 再真正缩短 vector；它不会销毁指针指向的观察者。main 中先创建接收者，最后创建 Sensor，并显式退订，因而不存在通知已销毁对象的问题。
-
-真实界面中，订阅者可能提前销毁，不能依赖所有人都记得退订。可采用自动退订的连接对象，或使用弱引用。下面保留弱引用版本作为进阶阅读，不必先掌握它才能理解通知机制。
+通知也不必对应某个数据成员赋值：本例“发布新新闻”就是触发点，直接推送标题，不保存可供查询的完整新闻状态。若使用持续变化的数据对象，则可以更新其状态后再通知。这两种情况都要先约定好通知时机和数据含义。
 
 <details markdown="1">
-<summary>进阶：弱引用与通知快照怎样帮助管理生命周期</summary>
+<summary>进阶：真实窗口提前关闭，怎样避免悬空订阅</summary>
 
-这个独立程序由 main 用 shared_ptr 管理显示对象，Sensor 只保存 weak_ptr，不延长显示对象的生命周期。通知前通过 lock 取得临时强引用，并复制本轮要通知的对象和温度。
+本例接收者的生命周期简单且明确，所以使用非拥有指针；若接收者可能随时销毁，应额外设计自动退订的连接对象，或让新闻社保存 weak_ptr，发布前 lock 成临时 shared_ptr。不能只把所有裸指针替换成 shared_ptr：那可能让已经关闭的接收者因订阅关系继续存活。
 
-```cpp
-#include <algorithm>
-#include <iostream>
-#include <memory>
-#include <vector>
+如果允许回调期间退订，可先复制本轮接收者快照再通知，但必须约定：已经进入快照的对象即使退订，也可能收到本轮消息；新订阅者通常从下一轮开始收到。原始指针快照本身不能防止对象销毁，仍需保证生命周期。
 
-struct Observer {
-    virtual ~Observer() = default;
-    virtual void update(int temperature) = 0;
-};
-
-struct Subject {
-    virtual ~Subject() = default;
-    virtual void attach(const std::shared_ptr<Observer>&) = 0;
-    virtual void detach(const std::shared_ptr<Observer>&) = 0;
-    virtual void notify() = 0;
-};
-
-class Sensor final : public Subject {
-public:
-    void detach(const std::shared_ptr<Observer>& observer) override {
-        auto end = std::remove_if(observers_.begin(), observers_.end(),
-            [&](const auto& weak) {
-                auto current = weak.lock();
-                return !current || current == observer;
-            });
-        observers_.erase(end, observers_.end());
-    }
-
-    void attach(const std::shared_ptr<Observer>& observer) override {
-        if (!observer) return;
-        detach(observer);
-        observers_.push_back(observer);
-    }
-
-    void set(int temperature) {
-        temperature_ = temperature;
-        notify();
-    }
-
-    void notify() override {
-        std::vector<std::shared_ptr<Observer>> snapshot;
-        for (const auto& weak : observers_) {
-            if (auto observer = weak.lock()) snapshot.push_back(observer);
-        }
-        const int eventValue = temperature_;
-        for (const auto& observer : snapshot) observer->update(eventValue);
-    }
-
-private:
-    std::vector<std::weak_ptr<Observer>> observers_;
-    int temperature_ = 0;
-};
-
-class Display final : public Observer {
-public:
-    void update(int temperature) override {
-        std::cout << "temperature=" << temperature << '\n';
-    }
-};
-
-int main() {
-    Sensor sensor;
-    auto display = std::make_shared<Display>();
-    sensor.attach(display);
-    sensor.set(25);
-    sensor.detach(display);
-    sensor.set(30); // 不输出
-}
-```
-
-输出为 `temperature=25`。快照避免通知回调增删原名单时使遍历迭代器失效，并让本轮接收者在回调期间存活；其代价是额外复制和引用计数操作。语义也必须说清楚：本轮已进入快照的对象，即使中途退订，仍可能收到本轮通知，新订阅者从下一轮开始参与。
-
-弱引用不会自动从 vector 中删除过期条目；本例在 attach/detach 时清理，通知时跳过。此版本仍是单线程演示，不提供异常隔离，也没有设计递归通知的处理规则，不能据此声称支持任意回调或多线程。
+还需考虑慢接收者、回调抛异常、递归发布和并发访问。本例不提供这些保证；使用弱引用也不自动带来线程安全。进程内观察者通知不等于带重试和可靠投递的跨进程消息系统。
 
 </details>
 
-#### 6. 读懂案例后再看角色与 UML
+#### 5. 回头认识标准角色与 UML
 
-| 案例中的名字 | 标准角色 | 含义 |
+| 例子里的角色 | 标准名称 | 职责 |
 | --- | --- | --- |
-| Sensor | Subject / ConcreteSubject | 管订阅名单，保存温度并发出通知 |
-| Observer | Observer，观察者接口 | 约定收到消息时调用 update |
-| Display / Alarm | ConcreteObserver，具体观察者 | 根据温度更新显示或判断报警 |
-| main 中的 attach/detach | 连接过程 | 决定谁在什么时间接收通知 |
+| NewsAgency 新闻社 | Subject，主题/被观察者 | 管理名单并发出通知 |
+| Subscriber 订阅接口 | Observer | 约定如何接收通知 |
+| Phone / Mailbox | ConcreteObserver | 各自处理收到的新闻 |
+| main 中的订阅与退订 | 连接过程 | 决定谁在什么时间接收通知 |
 
 ![Observer 标准角色 UML](assert/observer.svg)
 
-入门版本把 Subject 的管理能力直接写在 Sensor 中，未额外拆一个 Subject 基类；进阶版本展示了拆分后的写法。图中观察者反向读取主题的箭头属于“拉取”变体；本例直接传递温度，是“推送”变体，不需要反向引用。[可编辑 PlantUML 源码](assert/observer.puml)。
+本例把主题的管理功能直接写在 NewsAgency 中，没有另拆 Subject 抽象类；receive 对应图中的 update。图中观察者反向读取主题的箭头是“拉取”变体，本例直接推送标题，不需要这条反向引用，也未保留 subjectState。[可编辑 PlantUML 源码](assert/observer.puml)。
 
-#### 7. 什么时候值得用，怎样与其他模式区分
+#### 6. 使用边界：广播消息，不接管每个人的工作
 
-一个数据来源需要通知数量或类型可变化的多个模块时，观察者很有帮助；只有一个固定调用者时，普通函数调用更容易追踪。代价包括管理订阅关系、生命周期、回调顺序和异常：同步通知中，一个慢回调会拖慢后续通知，抛异常还可能中断后续接收者。
+接收者的数量或类型会变化，且各自可以独立响应同一事件时，观察者很合适；固定的一次调用通常不需要订阅机制。代价是调用链变得间接，还要管理订阅关系、生命周期和通知失败。
 
-本例 set、notify、update 在同一调用链里依次执行，不会自动创建线程或消息队列。它每次 set 都通知，即使数值未变；真实项目应先约定通知时机，而不是把“变化”的含义留给猜测。
+新闻社通知手机和邮箱“有新新闻了”，由它们各自响应，是观察者；如果一个中心还决定“先审核、失败后改走备用通道、成功后更新界面”等协作规则，则更接近中介者关注的问题。
 
-如果只是向多个模块广播新温度，考虑观察者；如果一个协调者还要决定“报警后关闭加热器、禁用按钮”等相互配合的规则，更接近中介者关注的问题。带独立消息总线、跨进程投递和重试的发布订阅系统还需要额外协议，不能把本例的几个 update 调用等同于可靠消息系统。
-
-**一句话回忆：传感器只维护订阅名单，温度更新后通知名单中的对象，由它们各自响应。**
+**一句话回忆：新闻社按订阅名单发消息，订阅者各自决定收到后做什么。**
 
 ### 08. State / 状态模式 {#state}
 
-**所属类别：Behavioral。** [速查卡片](Design-Patterns-Cheatsheet.md#state)
+**所属类别：Behavioral / 行为型。** [速查卡片](Design-Patterns-Cheatsheet.md#state)
 
-#### 核心思想
+#### 1. 自动售货机：投币前后按购买键，结果不同
 
-把状态相关行为封装到状态对象中，使上下文随内部状态改变而改变行为。
+没有投币时按购买键，应提示先投币；投币后按同一个键，才出饮料。直观写法是在每个操作里检查当前状态。
 
-#### 为什么需要：从问题推导结构
+```cpp
+// 思路片段：coinInserted 表示是否已投币。
+if (!coinInserted) showInsertCoinMessage();
+else dispenseDrink();
+```
 
-如果每个操作都 switch(state)，状态数和操作数增加后，相同转换规则分散在许多函数中。遗漏一个 case 就会产生不一致行为。需要把同一状态下的响应集中起来。
+操作增加后，投币、购买、退款等方法都可能重复判断状态。状态一多，各处容易漏改。我们希望把“在某状态下允许怎样操作”集中在对应状态中。
 
-**典型案例：** 播放器在停止和播放状态下对同一个 toggle 请求作不同响应。
+#### 2. 怎样改造：每个状态负责自己的行为，并提出下一个状态
 
-让 Context 委托当前 State；Stopped 和 Playing 分别实现行为并给出下一状态；Context 完成切换。状态机规定事件与转换，State 模式则是组织状态相关代码的方法。
+Machine 接收用户操作并转给当前 State。NoCoin 负责未投币的响应，HasCoin 负责已投币的响应；操作完成后，返回下一状态，由 Machine 替换。
 
-#### UML 结构与参与者
+状态模式把状态相关行为封装起来。这里在状态方法返回后才更换对象，避免在旧状态仍执行时销毁它。
 
-![State 标准角色 UML](assert/state.svg)
-
-Context 保存当前 State 并接收请求；State 定义 handle；ConcreteState1/2 实现对应状态的行为，转换可由状态或上下文决定。
-
-[可编辑 PlantUML 源码](assert/state.puml)。角色图根据参考 PDF 重绘，工程变体见下文。
-
-#### 完整 C++17 示例
+#### 3. 完整 C++17 示例
 
 ```cpp
 #include <iostream>
 #include <memory>
 #include <utility>
+
 struct State {
     virtual ~State() = default;
-    virtual std::unique_ptr<State> toggle() const = 0;
+    virtual std::unique_ptr<State> insertCoin() const = 0;
+    virtual std::unique_ptr<State> buy() const = 0;
 };
-class Playing;
-class Stopped final : public State {
+
+class NoCoin final : public State {
 public:
-    std::unique_ptr<State> toggle() const override;
-};
-class Playing final : public State {
-public:
-    std::unique_ptr<State> toggle() const override {
-        std::cout << "stop\n";
-        return std::make_unique<Stopped>();
+    std::unique_ptr<State> insertCoin() const override;
+    std::unique_ptr<State> buy() const override {
+        std::cout << "Insert coin first\n";
+        return nullptr; // 没有转换，保持当前状态
     }
 };
-std::unique_ptr<State> Stopped::toggle() const {
-    std::cout << "play\n";
-    return std::make_unique<Playing>();
+
+class HasCoin final : public State {
+public:
+    std::unique_ptr<State> insertCoin() const override {
+        std::cout << "Coin already inserted\n";
+        return nullptr;
+    }
+    std::unique_ptr<State> buy() const override {
+        std::cout << "Drink dispensed\n";
+        return std::make_unique<NoCoin>(); // 出货后回到未投币状态
+    }
+};
+
+std::unique_ptr<State> NoCoin::insertCoin() const {
+    std::cout << "Coin accepted\n";
+    return std::make_unique<HasCoin>(); // 需要先有完整的 HasCoin 类型
 }
-class Player {
-    std::unique_ptr<State> state_ = std::make_unique<Stopped>();
+
+class Machine {
 public:
-    void toggle() {
-        auto next = state_->toggle(); // 先完成旧状态的方法调用
-        state_ = std::move(next);     // 再析构旧状态
+    void insertCoin() { change(state_->insertCoin()); }
+    void buy() { change(state_->buy()); }
+private:
+    void change(std::unique_ptr<State> next) {
+        if (next) state_ = std::move(next); // 状态回调已结束，现在才销毁旧状态
     }
+    std::unique_ptr<State> state_ = std::make_unique<NoCoin>();
 };
+
 int main() {
-    Player p;
-    p.toggle();
-    p.toggle();
+    Machine machine;
+    machine.buy();        // 未投币，不出货
+    machine.insertCoin(); // 进入已投币状态
+    machine.buy();        // 出货并回到未投币状态
+    machine.buy();        // 所以再次提示先投币
 }
 ```
 
-#### 调用过程、输出与 UML 对应
+输出：
 
-Player 对应 Context，Stopped/Playing 对应两种 ConcreteState。初始停止，第一次 toggle 输出 play 并进入 Playing，第二次输出 stop 并恢复 Stopped；对相同请求的响应由当前状态决定。
+```text
+Insert coin first
+Coin accepted
+Drink dispensed
+Insert coin first
+```
 
-#### 优点、代价与适用边界
+buy 的入口一直相同，但当前状态分别给出不同结果。转换由状态处理结果提出、Machine 执行；客户端无需直接给内部状态指针赋值。
 
-优点是状态行为局部化、转换明确；代价是类数增长，简单状态机不一定值得拆类。适合连接协议、设备流程和复杂 UI 状态；只有一个小 switch 时保留表驱动或枚举实现。
+#### 4. 回头认识标准角色与 UML
 
-#### 与相似模式的区别
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Machine | Context | 保存当前状态并接收请求 |
+| State | State | 约定各状态可处理的操作 |
+| NoCoin / HasCoin | ConcreteState | 实现行为并决定转换结果 |
 
-Strategy 的替换围绕算法选择，State 的替换围绕生命周期和合法转换。状态并非必须自动变化，外部事件也能驱动；策略也可由内部策略管理器选择，区别在意图。
+![State 标准角色 UML](assert/state.svg)
 
-#### 更深入的 C++ 实现问题
+图中的 Context 持有 State，对应 Machine 的 state_。本例通过返回下一状态表达转换，不让状态在回调内部直接替换并销毁自己。 [可编辑 PlantUML 源码](assert/state.puml)。
 
-若状态在自己的成员函数里让 Context 删除当前状态，会发生类似 delete this 的生命周期陷阱。这里 handle 返回新状态，Context 等调用返回后再替换旧对象；生产状态机还应规定非法事件、进入/退出动作及异常后的状态。
+#### 5. 使用边界与相似模式
 
-#### 一句话记忆
+适合状态较多、同一操作在不同状态下差异明显的对象。少量稳定状态用 enum 和 switch 往往更清楚；类拆分也会增加数量与对象管理开销。示例没有金额累计、库存、退款或异常补偿，是两状态演示。
 
-> 把状态相关行为封装到状态对象中，使上下文随内部状态改变而改变行为。
+策略通常由任务选择一种算法；状态围绕对象当前阶段及合法转换。本例投币改变了下一次购买的行为，不是仅替换一个计算公式。
+
+**一句话回忆：按钮不变，当前状态决定响应；操作完成后再进入下一状态。**
 
 ### 09. Strategy / 策略模式 {#strategy}
 
 **所属类别：Behavioral / 行为型。** [速查卡片](Design-Patterns-Cheatsheet.md#strategy)
 
-先记住一个具体问题：**发送温度数据的步骤不变，但数据可以用 CSV 或 JSON 两种格式表示，怎样只替换编码方法？**
+#### 1. 商场收银：今天打九折，明天满额减价
 
-#### 1. 从一个能工作的普通函数开始
+买同一批商品，原价都是 100 元，但活动可能是“不打折”“打九折”“满 100 减 20”。结账流程一样，**计算优惠价的方法不同**。
 
-CSV 是用逗号分隔字段的文本，JSON 是用键值对表示数据的文本。例如温度 7 可以写成 `value,7` 或 `{"value":7}`。先只支持 CSV，完全不需要模式：
-
-```cpp
-// 接口演示片段：需要 <iostream> 和 <string>。
-void send(int value) {
-    std::string text = "value," + std::to_string(value);
-    std::cout << text << '\n'; // 用输出模拟发送
-}
-```
-
-这里有两项工作：先决定文本格式，再发送文本。目前放在一个函数里很容易理解。
-
-#### 2. 增加 JSON：条件分支哪里开始不方便
-
-最直接的改法是增加一个格式参数：
+先用最直接的条件判断就能实现：
 
 ```cpp
-// 接口演示片段：需要 <iostream> 和 <string>。
-enum class Format { Csv, Json };
+// 演示片段：金额用整数“分”表示，10000 分即 100 元。
+enum class Offer { Normal, TenPercentOff, Spend100Save20 };
 
-void send(int value, Format format) {
-    std::string text;
-    if (format == Format::Csv) {
-        text = "value," + std::to_string(value);
-    } else {
-        text = "{\"value\":" + std::to_string(value) + "}";
+int calculate(int original, Offer offer) {
+    if (offer == Offer::TenPercentOff) {
+        return original * 9 / 10;
     }
-    std::cout << text << '\n';
+    if (offer == Offer::Spend100Save20 && original >= 10000) {
+        return original - 2000;
+    }
+    return original; // 不优惠，或者未满足满减门槛
 }
 ```
 
-**这不是错误写法。** 如果只有两种稳定格式，这样通常已经足够。
+这段代码没有问题。如果优惠只有几种且很少变化，保留它就很好。
 
-假设以后要加入二进制、压缩编码，而且编码还在其他发送入口中复用：每次增加格式，都要进入发送函数增加分支；如果多个地方各自判断格式，修改也容易遗漏。我们希望让“如何编码”可以单独变化，而发送函数继续只做“取得文本，再发送”。
+假设不同门店不断增加活动，而且各种活动需要单独测试、复用。所有优惠都堆进一个函数后，每加一种就得修改这个分支集合。我们希望：收银员仍然做同样的结账动作，只需要换一张“优惠计算规则”。
 
-#### 3. 逐步改造：先分职责，再给结构命名
+#### 2. 怎样拆：把“结账”与“怎么算优惠”分开
 
-第一步，把编码提成统一操作 `encode(int)`，所有编码器都接受一个整数、返回一个字符串。这里的接口要表达共同任务，而不是把无关行为硬拼到一起。
-
-第二步，让 `Csv`、`Json` 各自实现这个操作。`Telemetry` 是发送器，它只认识统一的 `Encoder` 接口，不再判断具体格式。
-
-第三步，由调用者把所需编码器交给发送器。运行时想换格式，就换编码器对象，不必更改 `send()`。
+先规定所有规则都有 `apply(原价)`，返回优惠后的价格；再让每种优惠单独实现它。收银台保存一种规则，只调用 apply，不再判断“今天是哪种活动”。
 
 ```text
-调用者选择 Csv 或 Json
-         ↓ 交给发送器
-Telemetry::send(7) → Encoder::encode(7) → 得到文本 → 输出
-                         ↑
-                 实际执行 Csv 或 Json 的实现
+收银台 Checkout：负责结账
+    └── 当前优惠规则 Discount：负责算价
+            ├── 不优惠 NormalPrice
+            ├── 九折 TenPercentOff
+            └── 满 100 减 20 Spend100Save20
 ```
 
-到这里再引入名称：**把同一任务的不同做法封装起来，让使用者能够替换这些做法，就是策略模式。** 本例中的“策略”就是编码方法，不是什么额外的神秘对象。
+**同一个任务的不同做法可以独立替换，这就是策略模式。** 本例的策略是“怎么算优惠”，不是商品、收银台或某一次付款记录。
 
-#### 4. 完整 C++17 示例：把这些职责连起来
+#### 3. 完整 C++17 示例：看注释理解每个类的职责
 
-下面是独立程序，不与上面的演示片段拼接。先理解 `send()` 为什么不需要分支，再阅读指针的管理方式。
+这是独立程序；上面的分支片段不用复制进来。金额仅用于演示非负小额整数计算，除法不足一分的部分截去，不是完整的货币计算规则。
 
 ```cpp
 #include <iostream>
 #include <memory>
 #include <stdexcept>
-#include <string>
 #include <utility>
 
-struct Encoder {
-    virtual ~Encoder() = default;
-    virtual std::string encode(int value) const = 0;
+// 共同约定：无论什么优惠，都接受原价、返回优惠价。
+struct Discount {
+    virtual ~Discount() = default;
+    virtual int apply(int original) const = 0;
 };
 
-class Csv final : public Encoder {
+class NormalPrice final : public Discount {
 public:
-    std::string encode(int value) const override {
-        return "value," + std::to_string(value);
-    }
-};
-
-class Json final : public Encoder {
-public:
-    std::string encode(int value) const override {
-        return "{\"value\":" + std::to_string(value) + "}";
+    int apply(int original) const override {
+        return original;
     }
 };
 
-class Telemetry {
+class TenPercentOff final : public Discount {
 public:
-    explicit Telemetry(std::unique_ptr<Encoder> encoder) {
-        setEncoder(std::move(encoder));
+    int apply(int original) const override {
+        return original * 9 / 10; // 九折只负责自己的算法
+    }
+};
+
+class Spend100Save20 final : public Discount {
+public:
+    int apply(int original) const override {
+        return original >= 10000 ? original - 2000 : original;
+    }
+};
+
+class Checkout {
+public:
+    explicit Checkout(std::unique_ptr<Discount> discount) {
+        setDiscount(std::move(discount));
     }
 
-    void setEncoder(std::unique_ptr<Encoder> encoder) {
-        if (!encoder) {
-            throw std::invalid_argument("encoder must not be null");
-        }
-        encoder_ = std::move(encoder);
+    void setDiscount(std::unique_ptr<Discount> discount) {
+        if (!discount) throw std::invalid_argument("discount is required");
+        discount_ = std::move(discount); // 接管新规则；旧规则自动销毁
     }
 
-    void send(int value) const {
-        std::string text = encoder_->encode(value);
-        std::cout << text << '\n';
+    int total(int original) const {
+        return discount_->apply(original); // 关键：这里不判断具体优惠种类
     }
 
 private:
-    std::unique_ptr<Encoder> encoder_;
+    std::unique_ptr<Discount> discount_; // 收银台独占当前规则
 };
 
 int main() {
-    Telemetry telemetry(std::make_unique<Csv>());
-    telemetry.send(7);
+    Checkout checkout(std::make_unique<NormalPrice>());
+    std::cout << checkout.total(10000) << '\n'; // 同一原价：先不优惠
 
-    telemetry.setEncoder(std::make_unique<Json>());
-    telemetry.send(7);
+    checkout.setDiscount(std::make_unique<TenPercentOff>());
+    std::cout << checkout.total(10000) << '\n'; // 同一收银台：切换到九折
+
+    checkout.setDiscount(std::make_unique<Spend100Save20>());
+    std::cout << checkout.total(10000) << '\n'; // 再切换到满减
+}
+```
+
+输出单位为分：
+
+```text
+10000
+9000
+8000
+```
+
+三次调用都经过 `Checkout::total()`，再由当前规则的 apply 算出结果。变化的是规则对象，total 的代码没有变。以后增加“会员八五折”，新增一个 Discount 实现，并在选择活动的位置安装它即可；**选择活动的代码可能变化，结账代码不必增加分支**。
+
+`virtual` / `override` 让统一调用落到具体优惠实现；`unique_ptr` / `std::move` 负责对象所有权，避免手动释放。这两组语法解决不同问题；前者支撑本例的行为替换，后者是本例选择的资源管理方式。不要对被移动后的 Checkout 继续调用 total，示例也不涉及并发切换规则。
+
+#### 4. 回头认识标准角色与 UML
+
+| 例子里的角色 | 标准名称 | 职责 |
+| --- | --- | --- |
+| Checkout 收银台 | Context | 使用某种规则，不实现所有规则 |
+| Discount 优惠接口 | Strategy | 约定规则共同的操作 |
+| 三个优惠类 | ConcreteStrategy | 分别实现一种算法 |
+| main | Client | 决定当前使用哪种规则 |
+
+![Strategy 标准角色 UML](assert/strategy.svg)
+
+图中 Context 的 execute 对应 total，Strategy 的 execute 对应 apply；名称可以不同，重要的是收银台把算价交给规则。实心菱形表示图中的拥有关系，本例用 unique_ptr 表达。[可编辑 PlantUML 源码](assert/strategy.puml)。
+
+#### 5. 使用边界：不是所有 if 都值得拆成类
+
+优惠种类多、常扩展、需要复用或运行时切换时，可以考虑策略；代价是多了类、接口和组装过程。只有两种稳定算法时，分支或普通函数可能更清楚。小策略还可以用函数指针、Lambda 或 `std::function`，不必一律建立继承层次。
+
+本例每次选一种优惠，**不处理优惠叠加**；如果要先打折再用券，还需明确组合顺序和业务规则，不能仅靠多建几个策略类解决。
+
+策略与状态都可能保存一个接口指针，但意图不同：选择“哪种优惠算法”是策略；订单处于“待支付、已支付、已取消”而允许不同操作，是状态模式关注的问题。模板方法则通过继承替换固定流程中的步骤，而本例替换的是收银台持有的算法对象。
+
+**一句话回忆：收银台继续结账，优惠怎么算交给当前选择的规则。**
+
+### 10. Template Method / 模板方法模式 {#template-method}
+
+**所属类别：Behavioral / 行为型。** [速查卡片](Design-Patterns-Cheatsheet.md#template-method)
+
+#### 1. 泡茶和冲咖啡：流程相同，中间步骤不同
+
+泡茶要烧水、泡茶、倒杯、加柠檬；冲咖啡要烧水、冲咖啡、倒杯、加牛奶。把两个流程分别写一遍，会重复烧水和倒杯的步骤。
+
+```cpp
+// 思路片段：两个入口分别重复流程。
+boilWater(); brewTea(); pourIntoCup(); addLemon();
+boilWater(); brewCoffee(); pourIntoCup(); addMilk();
+```
+
+如果共同流程改变，比如倒杯前增加消毒，两处都要同步维护。我们希望固定步骤顺序，只开放真正不同的环节。
+
+#### 2. 怎样改造：基类排好步骤，派生类填入可变内容
+
+HotDrink 的 prepare 固定完整流程；brew 和 addExtras 由 Tea、Coffee 实现或覆盖。调用者只调用 prepare，不自己拼步骤。
+
+模板方法的“模板”是流程骨架，不是 C++ 的 template 泛型语法。
+
+#### 3. 完整 C++17 示例
+
+```cpp
+#include <iostream>
+
+class HotDrink {
+public:
+    virtual ~HotDrink() = default;
+    void prepare() const { // 模板方法：统一规定步骤顺序
+        std::cout << "Boil water\n";
+        brew();            // 可变步骤，动态调用具体饮品的实现
+        std::cout << "Pour into cup\n";
+        addExtras();       // 钩子：默认不加，派生类可以选择覆盖
+    }
+protected:
+    virtual void brew() const = 0; // 必须提供
+    virtual void addExtras() const {} // 可选扩展点
+};
+
+class Tea final : public HotDrink {
+protected:
+    void brew() const override { std::cout << "Steep tea\n"; }
+    void addExtras() const override { std::cout << "Add lemon\n"; }
+};
+
+class Coffee final : public HotDrink {
+protected:
+    void brew() const override { std::cout << "Brew coffee\n"; }
+    void addExtras() const override { std::cout << "Add milk\n"; }
+};
+
+int main() {
+    Tea tea;
+    Coffee coffee;
+    tea.prepare();    // 完整流程来自同一个基类
+    coffee.prepare();
 }
 ```
 
 输出：
 
 ```text
-value,7
-{"value":7}
+Boil water
+Steep tea
+Pour into cup
+Add lemon
+Boil water
+Brew coffee
+Pour into cup
+Add milk
 ```
 
-| 执行位置 | 实际发生的事 |
-| --- | --- |
-| 构造 `telemetry` | 创建 Csv 编码器，并把它交给发送器管理 |
-| 第一次 `send(7)` | 经 Encoder 接口调用 Csv，把 7 转成 `value,7` |
-| `setEncoder(...)` | 替换编码器，原 Csv 对象自动销毁 |
-| 第二次 `send(7)` | 同一个 send 函数调用 Json，得到 JSON 文本 |
+两次 prepare 都按同样顺序执行，只在 brew 和 addExtras 处进入不同派生实现。增加一种热饮，只要实现可变步骤，已有骨架不需要再复制。
 
-现在增加一种新编码，只需实现另一个 `Encoder` 派生类，并在组装程序的位置选择它。**`Telemetry::send()` 不变；配置或选择编码器的代码仍可能需要修改。** 策略模式隔离了变化的位置，不会让新需求凭空消失。
+#### 4. 回头认识标准角色与 UML
 
-#### 5. C++ 语法分别在解决什么问题
-
-`virtual` 配合 `override` 使同一个 `encode()` 调用执行具体编码器的实现，这叫动态多态。`= 0` 表示 Encoder 只规定接口，本身不能直接创建对象。
-
-`unique_ptr` 表示发送器独占编码器；`std::move` 把所有权转交给发送器，避免手动 `delete`。虚析构函数保证通过基类指针销毁派生对象时行为正确。空指针检查保证正常构造和设置后有编码器可用；示例不使用被移动后的发送器。末尾 `const` 表示读取接口，不表示函数绝无副作用或自动线程安全。
-
-这些是本例选择的实现方式，**策略模式并不强制使用智能指针、继承或动态分配**。很短的编码函数也可用函数指针、Lambda 或 `std::function` 传入；编译期确定的策略还可用模板表达。
-
-#### 6. 读懂案例后再看角色与 UML
-
-| 案例中的名字 | 标准角色 | 在这里负责什么 |
+| 案例中的名字 | 标准角色 | 负责什么 |
 | --- | --- | --- |
-| Telemetry | Context，使用策略的对象 | 调用编码器并发送 |
-| Encoder | Strategy，策略接口 | 约定统一的 encode 操作 |
-| Csv / Json | ConcreteStrategy，具体策略 | 实现一种编码方法 |
-| main | Client，调用者 | 选择并安装编码器 |
-
-![Strategy 标准角色 UML](assert/strategy.svg)
-
-图中 Context 的 execute 对应本例的 send，Strategy 的 execute 对应 encode。它们不必同名，关键是 Context 把可变工作交给策略对象。实心菱形表示图中的独占拥有关系，本例由 `unique_ptr` 实现。[可编辑 PlantUML 源码](assert/strategy.puml)。
-
-#### 7. 什么时候值得用，什么时候不值得用
-
-当同一任务有多种实现，需要独立测试、复用或切换时，可以考虑策略。代价是多了接口、对象和组装过程，调用者还要知道选哪种策略。只有几行稳定分支时，保留普通函数或条件判断通常更清楚。
-
-用播放器对比：让用户选择“顺序播放还是随机播放”是在选择做法，偏向策略；同一个播放按钮在“停止还是播放中”表现不同，是状态模式关注的问题。不能仅凭两个模式都有一个基类指针就判定它们相同。
-
-模板方法则把流程写在基类中，由派生类重写部分步骤；本例保留发送器对象，替换它持有的编码器。两者分别使用继承与对象组合来组织变化。
-
-**一句话回忆：发送器继续发送，只把“如何编码”交给可替换的编码器。**
-
-### 10. Template Method / 模板方法模式 {#template-method}
-
-**所属类别：Behavioral。** [速查卡片](Design-Patterns-Cheatsheet.md#template-method)
-
-#### 核心思想
-
-在基类中固定算法骨架，把其中可变步骤交给派生类实现。
-
-#### 为什么需要：从问题推导结构
-
-如果 CSV 和 JSON 导入器各自实现全流程，很容易一个先验证后保存、另一个跳过验证。公共流程应只有一处定义，扩展点只能改步骤，不能随意改变顺序。
-
-**典型案例：** 数据导入流程固定为读取、解析、保存，不同文件实现各自解析。
-
-基类的 run 是模板方法；它按顺序调用 read、parse、save；其中 parse 是纯虚扩展点。客户端只调用 run，派生类只实现自己负责的解析。
-
-#### UML 结构与参与者
+| HotDrink | AbstractClass | 定义流程和扩展点 |
+| prepare | Template Method | 组织固定步骤 |
+| Tea / Coffee | ConcreteClass | 实现具体步骤 |
 
 ![Template Method 标准角色 UML](assert/template-method.svg)
 
-AbstractClass 定义 templateMethod 和 primitive operations；ConcreteClass 重写可变步骤；钩子可提供默认实现，让派生类可选地扩展。
+图中的 templateMethod 对应 prepare，primitive operations 对应 brew 等扩展点。调用方向是基类流程主动调用派生实现，不是派生类自行重排完整流程。 [可编辑 PlantUML 源码](assert/template-method.puml)。
 
-[可编辑 PlantUML 源码](assert/template-method.puml)。角色图根据参考 PDF 重绘，工程变体见下文。
+#### 5. 使用边界与相似模式
 
-#### 完整 C++17 示例
+适合流程稳定、少数步骤需要定制的场景。骨架频繁变化、步骤需要自由组合时，继承可能变得僵硬，扩展点也不宜过多。本例把 prepare 设计为非虚函数；使用基类协议时流程固定，不代表 C++ 禁止派生类另写同名函数。
 
-```cpp
-#include <iostream>
-#include <string>
-class Importer {
-protected:
-    virtual int parse(const std::string& data) const = 0;
-public:
-    virtual ~Importer() = default;
-    void run(const std::string& data) const {
-        std::cout << "read\n";
-        const int records = parse(data);
-        std::cout << "save " << records << '\n';
-    }
-};
-class CsvImporter final : public Importer {
-    int parse(const std::string& data) const override {
-        std::cout << "parse CSV\n";
-        return data.empty() ? 0 : 1; // 演示单条记录；不是完整 CSV 解析器
-    }
-};
-int main() {
-    CsvImporter csv;
-    const Importer& importer = csv;
-    importer.run("7,42");
-}
-```
+策略把某项工作交给可替换对象，模板方法通过继承定制骨架中的步骤。工厂方法也常作为模板流程中的一个“创建对象”扩展点。
 
-#### 调用过程、输出与 UML 对应
-
-Importer 是 AbstractClass，run 是 templateMethod，parse 是 subMethod。CsvImporter 是 ConcreteClass。输出顺序固定为 read、parse CSV、save 1；示例只用单记录模拟解析，重点是不可随意重排的流程。
-
-#### 优点、代价与适用边界
-
-优点是复用骨架、统一流程约束；代价是依赖继承，扩展点过多会让基类脆弱。适合生命周期稳定的处理管线；若步骤顺序也频繁变动，更适合组合管线。
-
-#### 与相似模式的区别
-
-Strategy 替换算法对象，Template Method 重写骨架里的局部步骤。C++ template 是泛型语法，Template Method 是设计模式，两者名称相近但并非同一概念。
-
-#### 更深入的 C++ 实现问题
-
-run 保持非虚，避免派生类通过虚调用替换公共流程；这也是 Non-Virtual Interface 的常见形态。不要从构造/析构函数中依赖派生虚函数分派；出错时公共流程还需定义清理和提交策略。
-
-#### 一句话记忆
-
-> 在基类中固定算法骨架，把其中可变步骤交给派生类实现。
+**一句话回忆：基类安排冲泡顺序，茶和咖啡只填入各自不同的步骤。**
 
 ### 11. Visitor / 访问者模式 {#visitor}
 
-**所属类别：Behavioral。** [速查卡片](Design-Patterns-Cheatsheet.md#visitor)
+**所属类别：Behavioral / 行为型。** [速查卡片](Design-Patterns-Cheatsheet.md#visitor)
 
-#### 核心思想
+#### 1. 同一组猫狗，兽医和讲解员要做不同的事
 
-把作用于稳定对象结构上的操作移到访问者中，使新增操作无需修改既有元素类。
+宠物中心保存猫和狗。兽医需要按动物类型检查，讲解员需要按动物类型介绍。如果每增加一种服务就给每个动物类加入一个新方法，动物类会不断承担新的职责。
 
-#### 为什么需要：从问题推导结构
+```cpp
+// 思路片段：每增加一种服务，都往动物类里加方法。
+cat.checkHealth(); cat.explainToVisitors();
+dog.checkHealth(); dog.explainToVisitors();
+```
 
-若所有节点都不断增加 print、typeCheck、export 等方法，节点职责越来越杂。节点类型相对稳定，而操作变化很快，就适合让每个操作成为一个 Visitor。
+我们希望动物类型暂时稳定，而“对这些动物做什么服务”能单独扩展。服务又需要区分猫狗，不能只看到一个 Animal 接口就丢掉具体类型。
 
-**典型案例：** 编译器对整数与加法 AST 节点新增打印操作。
+#### 2. 怎样改造：动物接待服务对象，服务对象按动物类型执行
 
-首先让 Element 声明 accept；ConcreteElement 的 accept 调用 visitor.visit(*this)；Visitor 对每种具体元素提供一个重载；ConcreteVisitor 实现一个完整操作。第一次虚调用确定元素类型，第二次虚调用确定操作实现。
+Animal 提供 accept；Cat 的 accept 调用服务的 visit(Cat)，Dog 则调用 visit(Dog)。兽医和讲解员分别实现一整组 visit。
 
-#### UML 结构与参与者
+访问者模式将操作从元素类型中分离。两次调用分别确定“当前是哪种动物”和“当前是哪种服务”，常称为双分派。
 
-![Visitor 标准角色 UML](assert/visitor.svg)
-
-Element 定义 accept；ConcreteElementA/B 把自身交给正确重载；Visitor 声明 visitElementA/B；ConcreteVisitor 实现操作；Client 把元素和访问者配对。
-
-[可编辑 PlantUML 源码](assert/visitor.puml)。角色图根据参考 PDF 重绘，工程变体见下文。
-
-#### 完整 C++17 示例
+#### 3. 完整 C++17 示例
 
 ```cpp
 #include <iostream>
-#include <memory>
-#include <utility>
-class Number;
-class Add;
+
+class Cat;
+class Dog;
+
 struct Visitor {
     virtual ~Visitor() = default;
-    virtual void visit(const Number&) = 0;
-    virtual void visit(const Add&) = 0;
+    virtual void visit(const Cat&) = 0; // 为每一种稳定的元素类型提供入口
+    virtual void visit(const Dog&) = 0;
 };
-struct Node {
-    virtual ~Node() = default;
-    virtual void accept(Visitor&) const = 0;
+
+struct Animal {
+    virtual ~Animal() = default;
+    virtual void accept(Visitor& visitor) const = 0;
 };
-class Number final : public Node {
-    int value_;
+
+class Cat final : public Animal {
 public:
-    explicit Number(int v) : value_(v) {}
-    int value() const { return value_; }
-    void accept(Visitor& v) const override { v.visit(*this); }
-};
-class Add final : public Node {
-    std::unique_ptr<Node> left_, right_;
-public:
-    Add(std::unique_ptr<Node> l, std::unique_ptr<Node> r)
-        : left_(std::move(l)), right_(std::move(r)) {}
-    const Node& left() const { return *left_; }
-    const Node& right() const { return *right_; }
-    void accept(Visitor& v) const override { v.visit(*this); }
-};
-class Printer final : public Visitor {
-    void visit(const Number& n) override { std::cout << n.value(); }
-    void visit(const Add& a) override {
-        std::cout << '(';
-        a.left().accept(*this);
-        std::cout << '+';
-        a.right().accept(*this);
-        std::cout << ')';
+    void accept(Visitor& visitor) const override {
+        visitor.visit(*this); // 这里 *this 是 Cat，选中 visit(Cat)
     }
 };
+
+class Dog final : public Animal {
+public:
+    void accept(Visitor& visitor) const override {
+        visitor.visit(*this); // 这里选中 visit(Dog)，不需要 dynamic_cast
+    }
+};
+
+class Vet final : public Visitor {
+public:
+    void visit(const Cat&) override { std::cout << "Cat: check teeth\n"; }
+    void visit(const Dog&) override { std::cout << "Dog: check vaccines\n"; }
+};
+
+class Guide final : public Visitor {
+public:
+    void visit(const Cat&) override { std::cout << "Cat: likes climbing\n"; }
+    void visit(const Dog&) override { std::cout << "Dog: likes walking\n"; }
+};
+
 int main() {
-    Add ast(std::make_unique<Number>(2), std::make_unique<Number>(3));
-    Printer p;
-    ast.accept(p);
-    std::cout << '\n';
+    Cat cat;
+    Dog dog;
+    const Animal* animals[] = {&cat, &dog}; // 借用对象，不负责销毁
+    Vet vet;
+    Guide guide;
+    for (const Animal* animal : animals) animal->accept(vet);
+    for (const Animal* animal : animals) animal->accept(guide);
 }
 ```
 
-#### 调用过程、输出与 UML 对应
+输出：
 
-Node 对应 Element，Number/Add 对应两种 ConcreteElement，Printer 是 ConcreteVisitor。ast.accept(p) 分派到 Add::accept，再调用 Printer::visit(Add)，递归输出 (2+3)。这里打印的是表达式结构，并未执行加法求值。
+```text
+Cat: check teeth
+Dog: check vaccines
+Cat: likes climbing
+Dog: likes walking
+```
 
-#### 优点、代价与适用边界
+animal->accept(vet) 先动态进入 Cat 或 Dog，再以具体参数类型调用 Vet 的相应 visit。新增一个 Photographer 服务时，可新增访问者；但新增 Rabbit 动物时，就必须扩展 Visitor 接口并处理所有服务。
 
-优点是新增操作集中且无需改节点；代价是新增元素类型会改变所有访问者，可能暴露内部信息。适合类型集合稳定的 AST 和报表结构；插件可任意增元素类型时不宜采用封闭访问者接口。
+#### 4. 回头认识标准角色与 UML
 
-#### 与相似模式的区别
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Animal / Cat / Dog | Element / ConcreteElement | 保存元素类型并接待访问者 |
+| Visitor / Vet / Guide | Visitor / ConcreteVisitor | 按元素类型执行一组操作 |
+| animals | ObjectStructure | 提供待访问的元素集合 |
 
-Iterator 解决遍历，Visitor 解决按具体类型操作；Composite 表示 AST 树结构。std::variant + std::visit 是封闭类型集合的现代替代方案，但仍需分析类型与操作哪个更稳定。
+![Visitor 标准角色 UML](assert/visitor.svg)
 
-#### 更深入的 C++ 实现问题
+图中 accept 与重载 visit 的往返调用，就是本例的两阶段分派。集合只负责枚举对象，不负责根据类型决定具体服务。 [可编辑 PlantUML 源码](assert/visitor.puml)。
 
-C++ 重载在编译期选择，仅凭 Element& 调用 visit 不会自动按动态类型选择重载；accept 内的 *this 具有具体静态类型，才构成经典双分派。访问者能否递归、是否修改元素应在接口中明确。
+#### 5. 使用边界与相似模式
 
-#### 一句话记忆
+适合元素类型集合相对稳定、操作经常增加的场景。增加元素类型会影响所有访问者，且访问者可能需要较多公开读取接口。本例只是区分服务，不实现实际医疗建议；对象生命周期由 main 保证。
 
-> 把作用于稳定对象结构上的操作移到访问者中，使新增操作无需修改既有元素类。
+迭代器解决怎样遍历集合，访问者解决遍历到不同元素时做什么，两者可以一起使用。策略通常选择一种算法，访问者则把跨多个元素类型的一组操作集中在一个对象里。
 
-## Structural / 结构型模式
+**一句话回忆：动物接待同一个服务接口，兽医和讲解员各自知道怎样对待猫狗。**
+
+## Structural / 结构型：组织对象
 
 ### 12. Adapter / 适配器模式 {#adapter}
 
 **所属类别：Structural / 结构型。** [速查卡片](Design-Patterns-Cheatsheet.md#adapter)
 
-先记住一个具体问题：**显示程序只认识摄氏温度接口，但手里的旧驱动只提供华氏温度，怎样让它们配合？**
+#### 1. 新软件遇到一台“还很好用”的旧打印机
 
-#### 1. 从直接使用旧驱动开始
+新软件规定：打印设备必须提供 `print(std::string)`。旧打印机偏偏只有 `printText(const char*)`，驱动来自厂商，我们不能随意修改它。
 
-旧驱动提供 `fahrenheit()`，返回 77°F。想显示摄氏温度，可以在业务代码中直接换算：
+虽然两者都能打印文字，但**会做这件事，不等于符合相同的调用接口**。
 
 ```cpp
-// 演示片段：假设 old 是旧驱动，需要 <iostream>。
-double celsius = (old.fahrenheit() - 32.0) * 5.0 / 9.0;
-std::cout << celsius << " C\n";
+// 演示片段：oldPrinter 是已有旧驱动，message 是 std::string。
+oldPrinter.printText(message.c_str()); // 直接使用旧驱动当然可以打印
+// oldPrinter.print(message);         // 错误：旧驱动没有这个成员函数
 ```
 
-这里只使用一次时，直接写转换函数就很合理。
+只有一个调用点时，直接调用旧驱动就足够；但如果整个软件都按统一 Printer 接口打印，我们不想让每个业务模块都特判这台旧设备。
 
-现在显示界面、报警模块、记录模块都要读温度，而且项目已经约定：**所有业务模块调用 `celsius()`，得到的数值都以摄氏度为单位。** 旧驱动来自第三方，不能随意更改。
+#### 2. 怎样接起来：增加一个“转接头”
 
-#### 2. 新需求带来的问题：谁应该了解旧接口
-
-如果每个业务模块都调用 `fahrenheit()` 并换算，所有模块都得知道旧驱动的函数名和单位。替换驱动时要逐个修改；漏掉一次换算，报警阈值就可能按错误单位比较。
-
-我们希望业务模块继续使用统一的摄氏接口，把“调用旧函数和换算单位”集中到一个位置。
-
-#### 3. 逐步改造：在两种接口之间搭一座桥
-
-第一步，明确业务希望的接口 `Temperature::celsius()`，约定返回摄氏温度。
-
-第二步，增加 `ProbeAdapter`，对外实现 celsius，对内调用旧驱动 fahrenheit，并完成换算。旧驱动不需要继承新接口，也不需要知道适配器的存在。
-
-第三步，业务只接收 `Temperature`，由调用者把旧驱动包装后交给业务。
+保留新软件的 Printer 接口，也保留旧驱动。中间增加 LegacyPrinterAdapter：对外说“我支持 print”，对内调用 printText，并把字符串转换成旧接口接受的参数。
 
 ```text
-显示程序 display
-    ↓ 要求摄氏温度：celsius()
-ProbeAdapter
-    ↓ 调用旧接口：fahrenheit()
-LegacyProbe 返回 77°F
-    ↑ 适配器换算为 25°C，再返回给显示程序
+文档程序 printDocument
+    → Printer::print(string)           软件认识的接口
+    → LegacyPrinterAdapter::print     转接头
+    → LegacyPrinter::printText(const char*)  旧驱动的函数
 ```
 
-这就是**适配器模式：把已有组件的接口转换成调用者需要的接口**。它既可能转换函数名，也可能转换单位、参数或错误表达方式；只把 fahrenheit 改名为 celsius 而不换算，仍然是错误实现。
+这就是**适配器模式：用一个包装者，让已有组件符合调用者需要的接口**。转接头没有重新制造打印机，只是在连接两边已有的能力。
 
-#### 4. 完整 C++17 示例
+#### 3. 完整 C++17 示例：重点看适配器里的那一行
 
 ```cpp
 #include <iostream>
+#include <string>
 
-class LegacyProbe {
+// 旧驱动：假设来自第三方，不能为了新软件改名或修改参数类型。
+class LegacyPrinter {
 public:
-    double fahrenheit() const {
-        return 77.0; // 模拟旧驱动的读数
+    void printText(const char* text) const {
+        std::cout << "Old printer: " << text << '\n';
     }
 };
 
-struct Temperature {
-    virtual ~Temperature() = default;
-    virtual double celsius() const = 0;
+// 新软件要求的接口：业务模块只按这个约定打印。
+struct Printer {
+    virtual ~Printer() = default;
+    virtual void print(const std::string& text) const = 0;
 };
 
-class ProbeAdapter final : public Temperature {
+class LegacyPrinterAdapter final : public Printer {
 public:
-    explicit ProbeAdapter(const LegacyProbe& probe) : probe_(probe) {}
+    explicit LegacyPrinterAdapter(const LegacyPrinter& printer)
+        : printer_(printer) {} // 借用已有设备，不创建或销毁它
 
-    double celsius() const override {
-        double fahrenheit = probe_.fahrenheit();
-        return (fahrenheit - 32.0) * 5.0 / 9.0;
+    void print(const std::string& text) const override {
+        printer_.printText(text.c_str()); // 核心：改调用接口，并转换参数
     }
 
 private:
-    const LegacyProbe& probe_; // 借用旧驱动，不负责销毁
+    const LegacyPrinter& printer_;
 };
 
-void display(const Temperature& temperature) {
-    std::cout << temperature.celsius() << " C\n";
+void printDocument(const Printer& printer) {
+    printer.print("Hello, adapter!"); // 业务不知道旧驱动叫 printText
 }
 
 int main() {
-    LegacyProbe old;
-    ProbeAdapter adapter(old);
-    display(adapter);
+    LegacyPrinter oldPrinter;                   // 先准备真实设备
+    LegacyPrinterAdapter adapter(oldPrinter);   // 再套上转接头
+    printDocument(adapter);                    // 业务仍只接收 Printer
 }
 ```
 
 输出：
 
 ```text
-25 C
+Old printer: Hello, adapter!
 ```
 
-| 步骤 | 执行的代码 | 含义 |
+从 main 往下追踪：printDocument 调用 print，实际进入适配器，再调用旧驱动的 printText。**文字最终仍由旧驱动打印，适配器只是转接。** 换另一台不兼容设备时，可以提供另一个 Printer 实现，业务函数仍保持原样。
+
+本例的 `c_str()` 返回字符串内部的字符指针，只在同步 printText 调用期间使用；若旧驱动要保存指针、稍后异步打印，就必须另外管理文本生命周期。适配不仅要对上函数签名，也要对上编码、错误处理、同步/异步等语义。
+
+`printer_` 是非拥有引用，旧打印机必须在适配器使用期间存活。main 先构造设备、后构造适配器，退出时顺序相反。如果适配器负责设备的生命周期，可以改用值成员或智能指针，但这属于所有权设计。
+
+#### 4. 回头认识标准角色与 UML
+
+| 例子里的角色 | 标准名称 | 职责 |
 | --- | --- | --- |
-| 1 | `display(adapter)` | 显示程序接收一个符合 Temperature 接口的对象 |
-| 2 | `temperature.celsius()` | 动态调用 ProbeAdapter 的实现 |
-| 3 | `probe_.fahrenheit()` | 向旧驱动读取 77°F |
-| 4 | `(77 - 32) * 5 / 9` | 适配器计算 25°C，再由显示程序输出 |
-
-显示程序没有出现 fahrenheit 或换算公式。以后接入另一个接口不同的驱动，可以增加另一个适配器；只要遵守 Temperature 的约定，display 就不必改动。
-
-#### 5. 为什么代码中要保存引用
-
-`const LegacyProbe&` 表示适配器借用一个已经存在的驱动，并经只读接口调用它，不复制、不销毁它。main 先创建 old，再创建 adapter；退出时按相反顺序销毁，保证适配器使用期间旧驱动仍在。
-
-如果让适配器活得比驱动更久，就会留下悬空引用。需要适配器自己管理驱动时，也可以改用值成员或 `unique_ptr`，但要相应调整生命周期设计。**模式说明谁适配谁，所有权选择则决定谁负责销毁谁。**
-
-继承 Temperature 是为了让 display 通过统一接口调用；保存 LegacyProbe 引用是为了复用旧实现。这种包装已有对象的方式称为对象适配器。C++ 也可以用多重继承实现类适配器，入门时不必同时掌握两套写法。
-
-#### 6. 读懂案例后再看角色与 UML
-
-| 案例中的名字 | 标准角色 | 含义 |
-| --- | --- | --- |
-| display | Client，客户端 | 希望读取摄氏温度 |
-| Temperature | Target，目标接口 | 客户端需要的 celsius 协议 |
-| LegacyProbe | Adaptee，被适配对象 | 已经存在的华氏驱动 |
-| ProbeAdapter | Adapter，适配器 | 包装驱动，转换接口和单位 |
+| printDocument 文档程序 | Client | 按统一接口打印 |
+| Printer | Target | 调用者需要的接口 |
+| LegacyPrinter | Adaptee | 已存在但接口不兼容的组件 |
+| LegacyPrinterAdapter | Adapter | 实现新接口，转调旧接口 |
 
 ![Adapter 标准角色 UML](assert/adapter.svg)
 
-这张历史角色图把目标接口写作 `Adapter (Target)`，把实际包装者写作 `ConcreteAdapter`。对应本例时分别读成 Temperature 和 ProbeAdapter，不能因名字相同就把接口与包装者混为一谈。实线关联表示保存旧对象的引用，本例不拥有驱动。[可编辑 PlantUML 源码](assert/adapter.puml)。
+图中历史命名 `Adapter (Target)` 指 Printer 接口，`ConcreteAdapter` 指实际包装者 LegacyPrinterAdapter。本例通过引用连接旧对象，所以是关联，不是独占拥有。[可编辑 PlantUML 源码](assert/adapter.puml)。
 
-#### 7. 什么时候值得用，怎样与其他模式区分
+这里采用保存旧对象的**对象适配器**。C++ 也可利用多重继承实现类适配器，理解本例并不需要先学习那种写法。
 
-已有库、硬件驱动或旧类仍有价值，但其接口不符合当前业务约定时，可以考虑适配器。如果能够直接统一双方接口，或者只有一次简单换算，一个普通函数可能就足够。
+#### 5. 使用边界：转接，不是凭空增加设备能力
 
-适配器多了一层转换，而且未必能补齐旧组件缺少的能力。同步接口包装后不会自然变成可靠的异步服务，单位换算也必须考虑精度和错误值；本例只演示一个正常温度读数。
+适配器适合复用接口不匹配的旧类、库或设备。它多了一层调用，还可能无法无损转换数据；不能用包装把不支持彩色打印的设备变成彩色打印机。双方能够直接统一接口时，不必一定增加包装层。
 
-仍用温度系统对比：把 fahrenheit 转为 celsius 是适配器；保留 celsius 接口并额外记录每次读取，是装饰器常见的目的；把启动驱动、读取、显示等多个步骤合成一个入口，是外观关注的问题。桥接则更偏向在设计时就让两个变化方向独立扩展，而本例在连接已经存在的不兼容组件。
+仍以打印为例：让 print 转调 printText 是适配器；保留 print 接口，额外添加水印或记录打印次数，偏向装饰器；把选纸、排版、打印等多个步骤合成一个入口，偏向外观。桥接则更关注从设计阶段分开两个可独立变化的维度，而这里是在接入一个已有的不兼容组件。
 
-**一句话回忆：业务继续说摄氏度，由适配器替它和华氏驱动打交道。**
+**一句话回忆：新软件继续按 print 调用，由转接头去和旧打印机打交道。**
 
 ### 13. Bridge / 桥接模式 {#bridge}
 
-**所属类别：Structural。** [速查卡片](Design-Patterns-Cheatsheet.md#bridge)
+**所属类别：Structural / 结构型。** [速查卡片](Design-Patterns-Cheatsheet.md#bridge)
 
-#### 核心思想
+#### 1. 普通遥控器、静音遥控器，都要支持电视和收音机
 
-把抽象功能与底层实现拆成两条可独立扩展的层次，再通过组合连接。
+有电视和收音机，又有普通遥控器和带静音键的遥控器。如果为每种组合写一个类，设备和遥控功能会纠缠在一起。
 
-#### 为什么需要：从问题推导结构
+```cpp
+// 思路片段：如果把两种维度都写进类名，组合会越来越多。
+// TvRemote、RadioRemote、MuteTvRemote、MuteRadioRemote……
+```
 
-如果按 BasicTVRemote、BasicRadioRemote、AdvancedTVRemote、AdvancedRadioRemote 派生，两种变化维度相乘；新增一个设备就要增加一批遥控器类。
+增加一台投影仪，可能要再补多种遥控器；增加一套遥控功能，又要为每种设备重写。真正独立变化的是“控制功能”和“设备实现”。
 
-**典型案例：** 不同类型的遥控器控制电视或收音机。
+#### 2. 怎样改造：遥控器持有设备接口，两边分别扩展
 
-先拆出设备协议 Implementor；Abstraction 只做遥控器层面的流程，并调用设备协议；RefinedAbstraction 可增加静音等能力，具体设备各自实现底层动作。m 种遥控器与 n 种设备由近似 m+n 个类表达，而非 m×n 个组合类。
+Device 约定开机、设音量等底层能力；Remote 调用这些能力，MuteRemote 只增加静音功能。电视、收音机各自实现 Device，遥控器不继承某个具体设备。
 
-#### UML 结构与参与者
+桥接模式把两个可独立扩展的维度连接起来，避免用一棵继承树枚举所有组合。
+
+#### 3. 完整 C++17 示例
+
+```cpp
+#include <iostream>
+
+struct Device {
+    virtual ~Device() = default;
+    virtual void turnOn() = 0;
+    virtual void setVolume(int value) = 0;
+};
+
+class Tv final : public Device {
+public:
+    void turnOn() override { std::cout << "TV on\n"; }
+    void setVolume(int value) override { std::cout << "TV volume=" << value << '\n'; }
+};
+
+class Radio final : public Device {
+public:
+    void turnOn() override { std::cout << "Radio on\n"; }
+    void setVolume(int value) override { std::cout << "Radio volume=" << value << '\n'; }
+};
+
+class Remote {
+public:
+    explicit Remote(Device& device) : device_(device) {}
+    virtual ~Remote() = default;
+    void powerOn() { device_.turnOn(); } // 高层控制交给底层设备实现
+protected:
+    Device& device_; // 借用设备，设备须在遥控器使用期间存活
+};
+
+class MuteRemote final : public Remote {
+public:
+    explicit MuteRemote(Device& device) : Remote(device) {}
+    void mute() { device_.setVolume(0); } // 新控制功能，不判断具体设备
+};
+
+int main() {
+    Tv tv;
+    Radio radio;
+    MuteRemote tvRemote(tv);
+    MuteRemote radioRemote(radio); // 同一种遥控器搭配另一种设备
+    tvRemote.powerOn();
+    tvRemote.mute();
+    radioRemote.powerOn();
+    radioRemote.mute();
+}
+```
+
+输出：
+
+```text
+TV on
+TV volume=0
+Radio on
+Radio volume=0
+```
+
+静音功能只写了一遍，却能通过各自 Device 实现作用于两种设备。增加投影仪主要新增 Device 实现；增加定时遥控功能主要扩展 Remote，两边通过稳定接口组合。
+
+#### 4. 回头认识标准角色与 UML
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Remote / MuteRemote | Abstraction / RefinedAbstraction | 高层控制功能 |
+| Device | Implementor | 约定底层设备能力 |
+| Tv / Radio | ConcreteImplementor | 实现具体设备操作 |
 
 ![Bridge 标准角色 UML](assert/bridge.svg)
 
-Abstraction 定义高层操作并持有 Implementor；ConcreteImplementorA/B 实现底层协议；RefinedAbstraction 是额外补充角色，用来展示抽象层也可以扩展。
+图中 Abstraction 引用 Implementor，对应 Remote 的 device_；这里的“抽象”指高层功能，不要求 Remote 本身必须是抽象类。 [可编辑 PlantUML 源码](assert/bridge.puml)。
 
-[可编辑 PlantUML 源码](assert/bridge.puml)。角色图根据参考 PDF 重绘，工程变体见下文。
+#### 5. 使用边界与相似模式
 
-#### 完整 C++17 示例
+适合确实存在两个独立变化维度的设计。只有一台设备、一个按钮时，拆出两套层次可能徒增复杂度；底层协议也必须足够稳定。演示只打印操作，不接入真实设备。
 
-```cpp
-#include <iostream>
-#include <memory>
-#include <stdexcept>
-#include <utility>
-struct Device {
-    virtual ~Device() = default;
-    virtual void powerOn() = 0;
-    virtual void volume(int level) = 0;
-};
-class TV final : public Device {
-    void powerOn() override { std::cout << "TV on\n"; }
-    void volume(int v) override { std::cout << "TV volume " << v << '\n'; }
-};
-class Radio final : public Device {
-    void powerOn() override { std::cout << "Radio on\n"; }
-    void volume(int v) override { std::cout << "Radio volume " << v << '\n'; }
-};
-class Remote {
-protected:
-    std::unique_ptr<Device> device_;
-public:
-    explicit Remote(std::unique_ptr<Device> d) : device_(std::move(d)) {
-        if (!device_) throw std::invalid_argument("null device");
-    }
-    virtual ~Remote() = default;
-    void on() { device_->powerOn(); }
-};
-class AdvancedRemote final : public Remote {
-public:
-    using Remote::Remote;
-    void mute() { device_->volume(0); }
-};
-int main() {
-    AdvancedRemote tv(std::make_unique<TV>());
-    AdvancedRemote radio(std::make_unique<Radio>());
-    tv.on(); tv.mute();
-    radio.on(); radio.mute();
-}
-```
+适配器通常把已有不兼容接口接起来；桥接是在设计时分开功能和实现，让两侧都能增长。策略主要替换某项算法，不一定形成两套独立扩展的类型维度。
 
-#### 调用过程、输出与 UML 对应
-
-Remote/AdvancedRemote 是抽象维度，Device 的 TV/Radio 是实现维度。相同 AdvancedRemote 逻辑可控制两种设备，输出 TV on、TV volume 0、Radio on、Radio volume 0；增加新 Device 不修改遥控器。
-
-#### 优点、代价与适用边界
-
-优点是两个维度独立变化、运行时可组合；代价是需要一个稳定底层协议，额外间接层可能影响可读性。适合平台后端、渲染系统；只存在一个变化维度时不必硬拆。
-
-#### 与相似模式的区别
-
-Adapter 接合既有不兼容接口，Bridge 主动设计独立变化轴；Strategy 通常替换一个算法，Bridge 强调抽象层次与实现层次的独立扩展。仅有成员指针并不能证明使用了 Bridge。
-
-#### 更深入的 C++ 实现问题
-
-PDF 用组合菱形表达 Abstraction 持有实现；具体所有权由实现选择。本例 unique_ptr 符合组合；原笔记 shared_ptr<Device> 更适合画关联并说明共享拥有。实现协议不应暴露特定设备所有细节，否则抽象层会再次依赖具体设备。
-
-#### 原笔记的基础案例与延伸（审核后保留）
-
-> 以下基础代码保留原笔记的另一种表述。裸指针是非拥有引用；shared_ptr 是共享拥有，不应直接据此画独占组合。示例片段没有 main 的部分用于单独编译，不与上文同名类合并。
-
-
----
-
-##### 代码示例
-
-```cpp
-#include <iostream>
-#include <memory>
-using namespace std;
-
-class Device {
-public:
-    virtual void turnOn() = 0;
-    virtual void turnOff() = 0;
-    virtual ~Device() = default;
-};
-
-class TV : public Device {
-public:
-    void turnOn() override { cout << "TV on\n"; }
-    void turnOff() override { cout << "TV off\n"; }
-};
-
-class Radio : public Device {
-public:
-    void turnOn() override { cout << "Radio on\n"; }
-    void turnOff() override { cout << "Radio off\n"; }
-};
-
-class RemoteControl {
-protected:
-    shared_ptr<Device> device;
-
-public:
-    RemoteControl(shared_ptr<Device> d) : device(d) {}
-    virtual void on() { device->turnOn(); }
-    virtual void off() { device->turnOff(); }
-    virtual ~RemoteControl() = default;
-};
-```
-
-#### 一句话记忆
-
-> 把抽象功能与底层实现拆成两条可独立扩展的层次，再通过组合连接。
+**一句话回忆：遥控功能和设备类型各自增长，靠设备接口自由搭配。**
 
 ### 14. Composite / 组合模式 {#composite}
 
-**所属类别：Structural。** [速查卡片](Design-Patterns-Cheatsheet.md#composite)
+**所属类别：Structural / 结构型。** [速查卡片](Design-Patterns-Cheatsheet.md#composite)
 
-#### 核心思想
+#### 1. 统计文件夹大小：里面可能还有文件夹
 
-用树表示部分与整体，使客户端能通过统一接口处理叶子和组合节点。
+一个文件可以直接报告大小；文件夹需要把内部所有文件和子文件夹的大小加起来。若外部统计程序每到一层都判断“文件还是文件夹”，树的结构就泄漏到所有调用者中。
 
-#### 为什么需要：从问题推导结构
+```cpp
+// 思路片段：调用者必须反复区分叶子和容器。
+// if (entry 是文件) 累加文件大小;
+// else 遍历子文件夹，再继续区分;
+```
 
-若客户端区分文件与目录再递归，会把树遍历逻辑复制到多个操作中。客户端更希望对任意节点调用 size，目录自己负责对子节点汇总。
+我们希望外部只问 size，不管拿到的是单个文件，还是嵌套了多层的文件夹。
 
-**典型案例：** 工程工作区把文件和目录统一为可计算大小的节点。
+#### 2. 怎样改造：文件和文件夹实现同一种读取接口
 
-定义 Component 公共操作；Leaf 给出自己的结果；Composite 保存多个 Component 并递归合并。树的节点可以再次是 Composite，因此结构自然嵌套。
+Node 约定 size；File 返回自己的大小，Folder 保存一组 Node，递归求和。外部操作一个 Node 就像操作整棵子树。
 
-#### UML 结构与参与者
+组合模式把“部分”和“整体”组织成树，用统一接口处理它们，而不是强迫所有节点都支持无意义的新增子节点操作。
+
+#### 3. 完整 C++17 示例
+
+```cpp
+#include <iostream>
+#include <memory>
+#include <stdexcept>
+#include <utility>
+#include <vector>
+
+struct Node {
+    virtual ~Node() = default;
+    virtual int size() const = 0;
+};
+
+class File final : public Node {
+public:
+    explicit File(int bytes) : bytes_(bytes) {}
+    int size() const override { return bytes_; } // 叶子不再递归
+private:
+    int bytes_;
+};
+
+class Folder final : public Node {
+public:
+    void add(std::unique_ptr<Node> child) {
+        if (!child) throw std::invalid_argument("child is required");
+        children_.push_back(std::move(child)); // 文件夹拥有子节点
+    }
+    int size() const override {
+        int total = 0;
+        for (const auto& child : children_) total += child->size();
+        return total; // 子节点是文件还是文件夹，都按同一个接口计算
+    }
+private:
+    std::vector<std::unique_ptr<Node>> children_;
+};
+
+int main() {
+    Folder root;
+    root.add(std::make_unique<File>(10));
+    auto photos = std::make_unique<Folder>();
+    photos->add(std::make_unique<File>(20));
+    photos->add(std::make_unique<File>(30));
+    root.add(std::move(photos)); // 将一个整体作为另一个整体的部分
+    std::cout << "Total bytes: " << root.size() << '\n';
+}
+```
+
+输出：
+
+```text
+Total bytes: 60
+```
+
+root 计算 10 加上 photos.size()；photos 再计算 20 加 30。调用者只写一次 root.size()，递归发生在文件夹内部。File 没有 add，因为给文件添加子节点没有意义。
+
+#### 4. 回头认识标准角色与 UML
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Node | Component | 统一读取接口 |
+| File | Leaf | 叶子节点 |
+| Folder | Composite | 拥有子节点并组合结果 |
 
 ![Composite 标准角色 UML](assert/composite.svg)
 
-Component 是公共接口；Leaf 无子节点；Composite 管 children 并汇总操作。PDF add(in c: Composite) 过度限制孩子类型，本文修正为 Component，以允许叶子成为孩子。
+组合节点的子元素类型必须是 Component，本例就是 vector 中的 Node，而不是只能保存 Folder。unique_ptr 表达严格树形拥有关系。 [可编辑 PlantUML 源码](assert/composite.puml)。
 
-[可编辑 PlantUML 源码](assert/composite.puml)。角色图根据参考 PDF 重绘，工程变体见下文。
+#### 5. 使用边界与相似模式
 
-#### 完整 C++17 示例
+适合目录、菜单、组织结构等真正的树。共享节点或环状图需要额外定义生命周期与遍历规则，不能直接套用树递归。示例用小整数模拟大小，不处理溢出、符号链接或真实文件系统。
 
-```cpp
-#include <iostream>
-#include <memory>
-#include <stdexcept>
-#include <utility>
-#include <vector>
-struct Node {
-    virtual ~Node() = default;
-    virtual std::size_t size() const = 0;
-};
-class File final : public Node {
-    std::size_t bytes_;
-public:
-    explicit File(std::size_t n) : bytes_(n) {}
-    std::size_t size() const override { return bytes_; }
-};
-class Directory final : public Node {
-    std::vector<std::unique_ptr<Node>> children_;
-public:
-    void add(std::unique_ptr<Node> n) {
-        if (!n) throw std::invalid_argument("null child");
-        children_.push_back(std::move(n));
-    }
-    std::size_t size() const override {
-        std::size_t sum = 0;
-        for (const auto& n : children_) sum += n->size();
-        return sum;
-    }
-};
-int main() {
-    Directory root;
-    root.add(std::make_unique<File>(10));
-    auto sub = std::make_unique<Directory>();
-    sub->add(std::make_unique<File>(20));
-    root.add(std::move(sub));
-    const Node& whole = root;
-    std::cout << whole.size() << '\n';
-}
-```
+装饰器通常包装一个对象并增加功能，组合则把多个子对象组织成整体。解释器也常形成树，但节点还具有某种语言的求值含义。
 
-#### 调用过程、输出与 UML 对应
-
-Node 是 Component，File 是 Leaf，Directory 是 Composite。顶层目录含 10 字节文件和含 20 字节文件的子目录，输出 30。size 时间为 O(N)，调用栈为树高 O(H)；需另行处理实际文件大小的溢出。
-
-#### 优点、代价与适用边界
-
-优点是客户端统一处理树节点、递归结构自然；代价是叶子和目录并非所有操作都一致。适合目录、UI 树、场景图；扁平数据或任意有环图需要不同结构。
-
-#### 与相似模式的区别
-
-Decorator 一般包装一个 Component 并附加行为，Composite 聚合多个 Component 表示整体；Interpreter 为特定树节点赋予语言规则。
-
-#### 更深入的 C++ 实现问题
-
-透明式接口把 add/remove 放到 Component，但 Leaf 必须拒绝这些操作；安全式接口只在 Composite 提供管理方法。本例采用安全式，图保留 PDF 的透明式并说明差异。unique_ptr 实现严格所有权树，避免共享节点重复计数和引用环。
-
-#### 原笔记的基础案例与延伸（审核后保留）
-
-> 以下基础代码保留原笔记的另一种表述。裸指针是非拥有引用；shared_ptr 是共享拥有，不应直接据此画独占组合。示例片段没有 main 的部分用于单独编译，不与上文同名类合并。
-
-
----
-
-##### 代码示例
-
-```cpp
-#include <iostream>
-#include <memory>
-#include <vector>
-using namespace std;
-
-class Component {
-public:
-    virtual void operation() = 0;
-    virtual ~Component() = default;
-};
-
-class Leaf : public Component {
-public:
-    void operation() override {
-        cout << "Leaf operation\n";
-    }
-};
-
-class Composite : public Component {
-private:
-    vector<shared_ptr<Component>> children;
-
-public:
-    void add(shared_ptr<Component> child) {
-        children.push_back(child);
-    }
-
-    void operation() override {
-        cout << "Composite operation start\n";
-        for (auto& child : children) {
-            child->operation();
-        }
-        cout << "Composite operation end\n";
-    }
-};
-```
-
-#### 一句话记忆
-
-> 用树表示部分与整体，使客户端能通过统一接口处理叶子和组合节点。
+**一句话回忆：文件给自己的大小，文件夹让每个孩子给大小再相加。**
 
 ### 15. Decorator / 装饰器模式 {#decorator}
 
-**所属类别：Structural。** [速查卡片](Design-Patterns-Cheatsheet.md#decorator)
+**所属类别：Structural / 结构型。** [速查卡片](Design-Patterns-Cheatsheet.md#decorator)
 
-#### 核心思想
+#### 1. 咖啡加奶再加糖，难道每种组合都建一个类？
 
-通过包装同一接口的对象，在运行时叠加额外职责。
+一杯浓缩咖啡可以加奶、加糖，也可以都加。如果创建 MilkCoffee、SugarCoffee、MilkSugarCoffee 等类，配料越多，组合越难枚举。
 
-#### 为什么需要：从问题推导结构
+```cpp
+// 思路片段：通过子类枚举每种组合，很快就失控。
+// Espresso、MilkEspresso、SugarEspresso、MilkSugarEspresso……
+```
 
-若用继承组合“带前缀输出”“带审计输出”“带前缀且带审计输出”，每增加一种独立功能就扩大组合数量。职责应能按对象动态叠加，而不是按类型固定排列。
+我们想在点单时自由搭配配料，而且对外仍然把结果当作一杯 Drink，读取描述和价格即可。
 
-**典型案例：** 输出通道在基础控制台写入之外增加前缀和审计。
+#### 2. 怎样改造：每种配料包住一杯饮品，再提供相同接口
 
-定义 Component 的 write；基础通道直接写入；Decorator 也实现 write，并拥有一个 Component；具体装饰者调用被包装对象前后添加行为。客户端依旧使用 Component。
+Espresso 是基础对象；Milk、Sugar 各自持有一个 Drink，先取得内部结果，再加上自己的描述和价格。包装之后仍然是 Drink，所以可以继续包装。
 
-#### UML 结构与参与者
+装饰器模式通过叠加对象扩展职责，而不是用子类列出所有组合。
 
-![Decorator 标准角色 UML](assert/decorator.svg)
-
-Component 定义共同协议；ConcreteComponent 执行基本职责；Decorator 保存 component 并转发；ConcreteDecorator 保存 addedState 或执行 addedBehavior。
-
-[可编辑 PlantUML 源码](assert/decorator.puml)。角色图根据参考 PDF 重绘，工程变体见下文。
-
-#### 完整 C++17 示例
+#### 3. 完整 C++17 示例
 
 ```cpp
 #include <iostream>
@@ -1816,1076 +1640,744 @@ Component 定义共同协议；ConcreteComponent 执行基本职责；Decorator 
 #include <stdexcept>
 #include <string>
 #include <utility>
-struct Sink {
-    virtual ~Sink() = default;
-    virtual void write(const std::string&) = 0;
+
+struct Drink {
+    virtual ~Drink() = default;
+    virtual std::string description() const = 0;
+    virtual int cost() const = 0;
 };
-class Console final : public Sink {
-    void write(const std::string& s) override { std::cout << s << '\n'; }
+
+class Espresso final : public Drink {
+public:
+    std::string description() const override { return "Espresso"; }
+    int cost() const override { return 10; } // 演示价格，单位元
 };
-class Decorator : public Sink {
+
+class DrinkDecorator : public Drink {
+public:
+    explicit DrinkDecorator(std::unique_ptr<Drink> drink)
+        : drink_(std::move(drink)) {
+        if (!drink_) throw std::invalid_argument("drink is required");
+    }
 protected:
-    std::unique_ptr<Sink> inner_;
-public:
-    explicit Decorator(std::unique_ptr<Sink> s) : inner_(std::move(s)) {
-        if (!inner_) throw std::invalid_argument("null sink");
-    }
+    std::unique_ptr<Drink> drink_; // 拥有被包装的饮品，也可能是另一层配料
 };
-class Prefix final : public Decorator {
-    std::string prefix_;
+
+class Milk final : public DrinkDecorator {
 public:
-    Prefix(std::unique_ptr<Sink> s, std::string p)
-        : Decorator(std::move(s)), prefix_(std::move(p)) {}
-    void write(const std::string& s) override { inner_->write(prefix_ + s); }
+    explicit Milk(std::unique_ptr<Drink> drink) : DrinkDecorator(std::move(drink)) {}
+    std::string description() const override { return drink_->description() + " + milk"; }
+    int cost() const override { return drink_->cost() + 2; } // 只负责加奶这一层
 };
-class Audit final : public Decorator {
+
+class Sugar final : public DrinkDecorator {
 public:
-    using Decorator::Decorator;
-    void write(const std::string& s) override {
-        std::cout << "audit bytes=" << s.size() << '\n';
-        inner_->write(s);
-    }
+    explicit Sugar(std::unique_ptr<Drink> drink) : DrinkDecorator(std::move(drink)) {}
+    std::string description() const override { return drink_->description() + " + sugar"; }
+    int cost() const override { return drink_->cost() + 1; }
 };
+
 int main() {
-    std::unique_ptr<Sink> sink = std::make_unique<Prefix>(
-        std::make_unique<Audit>(std::make_unique<Console>()), "[LOG] ");
-    sink->write("ready");
+    std::unique_ptr<Drink> drink = std::make_unique<Espresso>();
+    drink = std::make_unique<Milk>(std::move(drink));  // 第一层包装
+    drink = std::make_unique<Sugar>(std::move(drink)); // 第二层包装
+    std::cout << drink->description() << ": " << drink->cost() << '\n';
 }
 ```
 
-#### 调用过程、输出与 UML 对应
+输出：
 
-Sink 是 Component，Console 是 ConcreteComponent，Decorator 是包装基类，Prefix/Audit 是 ConcreteDecorator。外层 Prefix 把 ready 转为 [LOG] ready，Audit 输出 audit bytes=11，Console 输出最终文本。
-
-#### 优点、代价与适用边界
-
-优点是职责可组合、不修改原类；代价是包装层多、调试调用链困难，顺序会影响语义。适合流过滤、日志上下文、指标；无需动态组合时普通辅助函数可能更简单。
-
-#### 与相似模式的区别
-
-Adapter 改接口，Decorator 保持接口加职责；Proxy 的主要意图是控制访问；Composite 管多个子对象。相同的包装形状可以服务不同意图，必须结合调用行为判断。
-
-#### 更深入的 C++ 实现问题
-
-Prefix(Audit(Console)) 和 Audit(Prefix(Console)) 的审计对象不同；本例先 Prefix 再 Audit，所以审计计数含前缀。组合时需要明确空对象、异常传播及职责是否可重复叠加。
-
-#### 原笔记的基础案例与延伸（审核后保留）
-
-> 以下基础代码保留原笔记的另一种表述。裸指针是非拥有引用；shared_ptr 是共享拥有，不应直接据此画独占组合。示例片段没有 main 的部分用于单独编译，不与上文同名类合并。
-
-
----
-
-##### 代码示例
-
-```cpp
-#include <iostream>
-#include <memory>
-using namespace std;
-
-class Coffee {
-public:
-    virtual double cost() const = 0;
-    virtual ~Coffee() = default;
-};
-
-class BasicCoffee : public Coffee {
-public:
-    double cost() const override {
-        return 10.0;
-    }
-};
-
-class CoffeeDecorator : public Coffee {
-protected:
-    shared_ptr<Coffee> coffee;
-
-public:
-    CoffeeDecorator(shared_ptr<Coffee> c) : coffee(c) {}
-};
-
-class MilkDecorator : public CoffeeDecorator {
-public:
-    MilkDecorator(shared_ptr<Coffee> c) : CoffeeDecorator(c) {}
-
-    double cost() const override {
-        return coffee->cost() + 2.0;
-    }
-};
-
-class SugarDecorator : public CoffeeDecorator {
-public:
-    SugarDecorator(shared_ptr<Coffee> c) : CoffeeDecorator(c) {}
-
-    double cost() const override {
-        return coffee->cost() + 1.0;
-    }
-};
+```text
+Espresso + milk + sugar: 13
 ```
 
-#### 一句话记忆
+最外层 Sugar 的 cost 先问 Milk，Milk 再问 Espresso；结果依次为 10、12、13。调用者不需要另写一个“奶糖咖啡”类，始终通过 Drink 接口使用结果。
 
-> 通过包装同一接口的对象，在运行时叠加额外职责。
+#### 4. 回头认识标准角色与 UML
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Drink / Espresso | Component / ConcreteComponent | 统一接口与基础饮品 |
+| DrinkDecorator | Decorator | 持有另一个 Component |
+| Milk / Sugar | ConcreteDecorator | 分别叠加一种功能 |
+
+![Decorator 标准角色 UML](assert/decorator.svg)
+
+图中 Decorator 也实现 Component，并引用另一个 Component，本例既允许包装 Espresso，也允许包装另一层配料。 [可编辑 PlantUML 源码](assert/decorator.puml)。
+
+#### 5. 使用边界与相似模式
+
+适合可按对象选择、自由叠加的功能。代价是多层调用、对象数量和排查复杂度；顺序也可能影响语义，例如先压缩后加密与反过来不同。成本简单相加的例子不代表所有装饰器都可任意交换。
+
+适配器改变接口，装饰器保持客户端协议并增加职责；代理主要控制访问，外观主要简化多个子系统入口。相似包装结构应按主要目的区分。
+
+**一句话回忆：每层配料仍是一杯饮品，先问里面那杯，再加自己的部分。**
 
 ### 16. Facade / 外观模式 {#facade}
 
-**所属类别：Structural。** [速查卡片](Design-Patterns-Cheatsheet.md#facade)
+**所属类别：Structural / 结构型。** [速查卡片](Design-Patterns-Cheatsheet.md#facade)
 
-#### 核心思想
+#### 1. 看电影只想按一次“开始”，不想依次操作三台设备
 
-给一组子系统接口提供更易使用的高层入口。
+播放电影前，需要打开投影仪、打开音响，再启动播放器。把这串调用散落在遥控器、手机 App 等入口里，会反复复制设备启动顺序。
 
-#### 为什么需要：从问题推导结构
+```cpp
+// 思路片段：这些子系统对象已存在。
+projector.on();
+speakers.on();
+player.play("Toy story");
+```
 
-客户端如果知道每个编译子系统的调用顺序和中间表示，改一个内部阶段就可能影响所有调用者。大多数客户端只需要 compile(source)，不需要操作每个细节。
+用户想表达的是“看电影”，不想每次记住所有设备和顺序；流程调整也应该有一个集中修改的位置。
 
-**典型案例：** 编译服务统一词法扫描、解析、生成代码的调用流程。
+#### 2. 怎样改造：提供面向用户任务的高层入口
 
-先找常用场景并封装其调用序列；Facade 协调子系统，而子系统仍各自处理实际工作。高级客户端可以在允许的边界上直接使用子系统，外观不必屏蔽一切。
+HomeTheater 的 watchMovie 组织子系统调用。它不替代投影仪或音响，只隐藏一次常见任务的操作细节。
 
-#### UML 结构与参与者
+外观模式是在复杂子系统前面提供一层便于使用的入口；外部仍可按需访问底层接口，不必强制经过外观。
 
-![Facade 标准角色 UML](assert/facade.svg)
-
-Facade 提供高层方法；SubsystemA/B 等提供底层服务；Client 调用外观。PDF 以 Complex system 矩形示意子系统群，而非一个统一父类。
-
-[可编辑 PlantUML 源码](assert/facade.puml)。角色图根据参考 PDF 重绘，工程变体见下文。
-
-#### 完整 C++17 示例
+#### 3. 完整 C++17 示例
 
 ```cpp
 #include <iostream>
 #include <string>
-struct Scanner {
-    std::string scan(const std::string& source) const { return "tokens(" + source + ")"; }
-};
-struct Parser {
-    std::string parse(const std::string& tokens) const { return "ast(" + tokens + ")"; }
-};
-struct Generator {
-    std::string generate(const std::string& ast) const { return "code(" + ast + ")"; }
-};
-class CompilerFacade {
-    const Scanner& scanner_;
-    const Parser& parser_;
-    const Generator& generator_;
+
+class Projector {
 public:
-    CompilerFacade(const Scanner& s, const Parser& p, const Generator& g)
-        : scanner_(s), parser_(p), generator_(g) {}
-    std::string compile(const std::string& source) const {
-        return generator_.generate(parser_.parse(scanner_.scan(source)));
-    }
+    void on() { std::cout << "Projector on\n"; }
 };
+class Speakers {
+public:
+    void on() { std::cout << "Speakers on\n"; }
+};
+class Player {
+public:
+    void play(const std::string& movie) { std::cout << "Playing: " << movie << '\n'; }
+};
+
+class HomeTheater {
+public:
+    void watchMovie(const std::string& movie) {
+        projector_.on();  // 外观负责约定顺序，调用者无需逐个操作设备
+        speakers_.on();
+        player_.play(movie);
+    }
+private:
+    Projector projector_; // 本例直接拥有这些子系统对象
+    Speakers speakers_;
+    Player player_;
+};
+
 int main() {
-    Scanner s; Parser p; Generator g;
-    CompilerFacade compiler(s, p, g);
-    std::cout << compiler.compile("x+1") << '\n';
+    HomeTheater theater;
+    theater.watchMovie("Toy story"); // 一个入口表达一次完整任务
 }
 ```
 
-#### 调用过程、输出与 UML 对应
+输出：
 
-CompilerFacade 对应 Facade，Scanner/Parser/Generator 是子系统。客户端一次调用获得 code(ast(tokens(x+1)))，外观内部保证阶段顺序；外部对象生命周期覆盖外观。原笔记一键启动电脑也是同一设计意图。
-
-#### 优点、代价与适用边界
-
-优点是降低客户端知识负担并提供稳定入口；代价是外观可能膨胀，过度简化可能隐藏必要控制参数。适合 SDK、复杂库入口；本来只有一个简单接口时无需外观。
-
-#### 与相似模式的区别
-
-Adapter 转换不兼容协议，Facade 聚合并简化多种接口；Mediator 处理同事间交互，Facade 通常从客户端单向调度子系统。
-
-#### 更深入的 C++ 实现问题
-
-外观不必拥有子系统。本例引用外部对象，UML 用依赖/关联，不机械沿用菱形；异常策略、取消与阶段失败需要在高层接口中定义。示例只模拟编译阶段，不是可用的编译器实现。
-
-#### 原笔记的基础案例与延伸（审核后保留）
-
----
-
-##### 代码示例
-
-```cpp
-#include <iostream>
-using namespace std;
-
-class CPU {
-public:
-    void start() { cout << "CPU start\n"; }
-};
-
-class Memory {
-public:
-    void load() { cout << "Memory load\n"; }
-};
-
-class Disk {
-public:
-    void read() { cout << "Disk read\n"; }
-};
-
-class ComputerFacade {
-private:
-    CPU cpu;
-    Memory memory;
-    Disk disk;
-
-public:
-    void startComputer() {
-        cpu.start();
-        memory.load();
-        disk.read();
-        cout << "Computer started\n";
-    }
-};
+```text
+Projector on
+Speakers on
+Playing: Toy story
 ```
 
-#### 一句话记忆
+main 只知道 watchMovie；外观再依次调用三个子系统。以后要先检查音响状态，可在外观中调整这条流程，而不必让每个调用者复制同样改动。
 
-> 给一组子系统接口提供更易使用的高层入口。
+#### 4. 回头认识标准角色与 UML
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| HomeTheater | Facade | 提供高层任务入口 |
+| Projector / Speakers / Player | Subsystem | 各自实现设备能力 |
+| main | Client | 调用简化入口 |
+
+![Facade 标准角色 UML](assert/facade.svg)
+
+图中 Facade 依赖多个子系统，对应 watchMovie 的三次调用。本例用值成员管理生命周期，但模式不要求外观一定拥有所有设备。 [可编辑 PlantUML 源码](assert/facade.puml)。
+
+#### 5. 使用边界与相似模式
+
+适合子系统入口多、常用流程可集中组织的场景。只有一个简单函数时不必再包一层；外观过大也可能变成万能服务。本例未实现设备启动失败后的重试、回滚或关闭流程。
+
+适配器解决接口不兼容，外观解决使用过程太复杂。中介者协调同事对象之间的交互，而外观主要服务外部调用者，子系统不必认识外观。
+
+**一句话回忆：用户只说“看电影”，外观替他安排设备启动顺序。**
 
 ### 17. Flyweight / 享元模式 {#flyweight}
 
-**所属类别：Structural。** [速查卡片](Design-Patterns-Cheatsheet.md#flyweight)
+**所属类别：Structural / 结构型。** [速查卡片](Design-Patterns-Cheatsheet.md#flyweight)
 
-#### 核心思想
+#### 1. 游戏里一万棵橡树，真的要存一万份外观吗？
 
-共享可复用的内部状态，把每次使用的外部状态留在上下文中，以减少大量细粒度对象的存储。
+森林里的树位置不同，但同一种树可以共用模型和贴图。如果每棵树都复制完整外观数据，会浪费大量存储。
 
-#### 为什么需要：从问题推导结构
+```cpp
+// 思路片段：每次都创建外观，重复部分没有共享。
+// Tree a{0, 0, loadOakTexture()};
+// Tree b{5, 3, loadOakTexture()};
+```
 
-如果一百万个字符位置各自保存昂贵的字形轮廓，会重复占用内存。重复的是“字符与字体对应的形状”，不同的是“这次画在哪里”。必须先把这两类状态分开。
+我们要分清：树种外观属于可共享的共同数据，坐标属于每棵树自己的数据。不能为了共享而让两棵树的位置也跟着一起变化。
 
-**典型案例：** 文本渲染器共享同一字体与字符的字形数据，坐标每次传入。
+#### 2. 怎样改造：共享不随实例变化的部分，独立保存位置
 
-把 intrinsicState 放入只读 ConcreteFlyweight；Client 保存 extrinsicState；FlyweightFactory 按完整键返回已有对象。调用 operation 时再传外部状态，因此同一享元可用于多个位置。
+TreeType 保存同树种的共享外观；Tree 保存坐标和 TreeType 引用。工厂按完整的外观标识复用 TreeType，绘制时把坐标传给共享对象。
 
-#### UML 结构与参与者
+享元模式通过共享细粒度对象中重复的内在状态，减少重复数据。下面只用名字模拟外观，不实际读取模型文件或测量内存。
 
-![Flyweight 标准角色 UML](assert/flyweight.svg)
-
-Flyweight 定义接收外部状态的操作；ConcreteFlyweight 保存可共享内部状态；FlyweightFactory 管共享对象；UnsharedConcreteFlyweight 表示不共享的变体；Client 管上下文。
-
-[可编辑 PlantUML 源码](assert/flyweight.puml)。角色图根据参考 PDF 重绘，工程变体见下文。
-
-#### 完整 C++17 示例
+#### 3. 完整 C++17 示例
 
 ```cpp
 #include <iostream>
+#include <map>
 #include <memory>
-#include <unordered_map>
-struct Glyph {
-    virtual ~Glyph() = default;
-    virtual void draw(int x, int y) const = 0;
-};
-class SharedGlyph final : public Glyph {
-    char symbol_; // 内部状态；真实实现还包含字形轮廓
+#include <string>
+#include <utility>
+
+class TreeType {
 public:
-    explicit SharedGlyph(char c) : symbol_(c) {}
-    void draw(int x, int y) const override {
-        std::cout << symbol_ << " at " << x << ',' << y << '\n';
+    explicit TreeType(std::string name) : name_(std::move(name)) {
+        std::cout << "Load " << name_ << " appearance\n";
     }
+    void draw(int x, int y) const { // 坐标从外部传入，不写进共享外观
+        std::cout << name_ << " at (" << x << ',' << y << ")\n";
+    }
+private:
+    std::string name_; // 模拟可重复使用的模型/贴图信息
 };
-class GlyphFactory {
-    std::unordered_map<char, std::shared_ptr<const Glyph>> pool_;
+
+class TreeTypes {
 public:
-    std::shared_ptr<const Glyph> get(char c) {
-        const auto it = pool_.find(c);
-        if (it != pool_.end()) return it->second;
-        auto glyph = std::make_shared<const SharedGlyph>(c);
-        pool_.emplace(c, glyph);
-        return glyph;
+    std::shared_ptr<const TreeType> get(const std::string& name) {
+        auto found = cache_.find(name);
+        if (found != cache_.end()) return found->second;
+        auto type = std::make_shared<const TreeType>(name);
+        cache_.emplace(name, type); // 同一标识只创建一次
+        return type;
     }
+private:
+    std::map<std::string, std::shared_ptr<const TreeType>> cache_;
 };
+
+struct Tree {
+    int x;
+    int y;
+    std::shared_ptr<const TreeType> type; // 只读共享；位置仍各自保存
+    void draw() const { type->draw(x, y); }
+};
+
 int main() {
-    GlyphFactory factory;
-    auto a = factory.get('A');
-    auto b = factory.get('A');
-    a->draw(0, 0);
-    b->draw(10, 0);
-    std::cout << std::boolalpha << (a == b) << '\n';
+    TreeTypes types;
+    Tree a{0, 0, types.get("oak")};
+    Tree b{5, 3, types.get("oak")};
+    a.draw();
+    b.draw();
+    std::cout << std::boolalpha << "Shared type: " << (a.type == b.type) << '\n';
 }
 ```
 
-#### 调用过程、输出与 UML 对应
+输出：
 
-SharedGlyph 是 ConcreteFlyweight，GlyphFactory 是共享池；两次 A 返回相同对象，分别画在 0,0 和 10,0，最后输出 true。坐标不保存在享元里。代码用 shared_ptr 共享拥有，池与对象是关联；图的组合是 PDF 的池所有权示意，工程变体见说明。
+```text
+Load oak appearance
+oak at (0,0)
+oak at (5,3)
+Shared type: true
+```
 
-#### 优点、代价与适用边界
+第二次 get 没有再次输出 Load，说明两棵树复用了同一个 TreeType；绘制位置却不同。相等的指针和独立坐标分别体现共享状态与外部状态。
 
-优点是重复内部状态只存一份；代价是查表、间接访问和外部状态管理。适合大量重复字形、素材模板；若对象数量小或几乎不重复，共享池可能更费内存。
+#### 4. 回头认识标准角色与 UML
 
-#### 与相似模式的区别
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| TreeType | Flyweight / ConcreteFlyweight | 保存共享的树种外观 |
+| TreeTypes | FlyweightFactory | 按标识复用外观 |
+| Tree 的 x、y | Extrinsic State | 每次使用的非共享位置 |
 
-Singleton 约束唯一实例，Flyweight 按键共享多种实例；缓存不限于状态分离，而享元的关键是 intrinsic/extrinsic 的明确划分。Prototype 通过复制创建独立对象，享元通常返回共享只读对象。
+![Flyweight 标准角色 UML](assert/flyweight.svg)
 
-#### 更深入的 C++ 实现问题
+图中工厂管理享元，客户端传入外部状态。本例不额外拆共享外观的抽象基类，也不需要未共享享元角色。 [可编辑 PlantUML 源码](assert/flyweight.puml)。
 
-共享状态最好不可变，缓存键必须含字体、大小等所有影响字形的因素。本例只模拟单字体字符，所以键仅为 char。若 N 个位置、K 种字形，内存从 N×(G+P) 降为 K×G+N×P（另加池开销），G 为字形数据，P 为坐标状态。
+#### 5. 使用边界与相似模式
 
-#### 原笔记的基础案例与延伸（审核后保留）
+适合重复对象很多、共享数据明显且能保持只读的场景。缓存和指针本身也有成本；本例缓存强引用会保留已加载外观，真实系统需决定淘汰策略。标识必须覆盖影响外观的全部属性，不能只按名字错误共享不同数据。
 
----
+单例限制一个类只有一份，享元通常按键共享很多份；原型复制出独立对象，享元让多个使用者共用相同状态。普通缓存只说明复用，本例还明确把每棵树的坐标与共享外观拆开。
 
-##### 关键概念
-
-- **内部状态**：可共享，不随上下文变化
-- **外部状态**：不能共享，由外部传入
-
-#### 一句话记忆
-
-> 共享可复用的内部状态，把每次使用的外部状态留在上下文中，以减少大量细粒度对象的存储。
+**一句话回忆：每棵树有自己的位置，同一种树只共用一份外观。**
 
 ### 18. Proxy / 代理模式 {#proxy}
 
-**所属类别：Structural。** [速查卡片](Design-Patterns-Cheatsheet.md#proxy)
+**所属类别：Structural / 结构型。** [速查卡片](Design-Patterns-Cheatsheet.md#proxy)
 
-#### 核心思想
+#### 1. 相册打开时，不想把所有大图立即加载
 
-以替身保持同一服务接口，并控制对真实对象的访问。
+相册页面有很多图片。若创建每张图片对象时就读入大图，即使用户只查看第一张，也可能等待所有图片加载。
 
-#### 为什么需要：从问题推导结构
+```cpp
+// 思路片段：假设构造 RealImage 会加载文件。
+RealImage image("photo.jpg"); // 页面初始化阶段就付出加载成本
+image.show();
+```
 
-打开包含许多图像的工程时，立即加载所有图像会拖慢启动。客户端希望持有可显示的对象，但并不希望关心“是否已经加载”。这个状态可由替身管理。
+页面想先拿到一个“可以显示的图片对象”，只有真正查看时才加载。业务代码最好仍然调用同一个 show，不必自己维护是否加载的判断。
 
-**典型案例：** 图像预览工具只在第一次显示时加载昂贵图像。
+#### 2. 怎样改造：代理先代替真实图片，访问时再决定加载
 
-定义共同 Subject 接口；RealSubject 执行真实显示；Proxy 实现同一接口，首次请求创建真实对象，再转发调用；之后复用已经创建的对象。
+ImageProxy 和 RealImage 实现同一个 Image 接口；代理保存路径，第一次 show 才创建真实图片，以后的调用继续转发。
 
-#### UML 结构与参与者
+代理模式提供相同协议的替身，控制客户端怎样访问真实对象。本例展示延迟加载，其他代理也可控制权限或远程访问。
 
-![Proxy 标准角色 UML](assert/proxy.svg)
-
-Subject 是客户端协议；RealSubject 执行业务；Proxy 保存真实对象引用或延迟创建能力；Client 通常只引用 Subject。
-
-[可编辑 PlantUML 源码](assert/proxy.puml)。角色图根据参考 PDF 重绘，工程变体见下文。
-
-#### 完整 C++17 示例
+#### 3. 完整 C++17 示例
 
 ```cpp
 #include <iostream>
 #include <memory>
 #include <string>
 #include <utility>
+
 struct Image {
     virtual ~Image() = default;
-    virtual void display() = 0;
+    virtual void show() = 0;
 };
+
 class RealImage final : public Image {
-    std::string path_;
 public:
-    explicit RealImage(std::string p) : path_(std::move(p)) {
-        std::cout << "load " << path_ << '\n';
+    explicit RealImage(std::string path) : path_(std::move(path)) {
+        std::cout << "Load " << path_ << '\n'; // 模拟昂贵加载，不读真实文件
     }
-    void display() override { std::cout << "show " << path_ << '\n'; }
+    void show() override { std::cout << "Show " << path_ << '\n'; }
+private:
+    std::string path_;
 };
+
 class ImageProxy final : public Image {
-    std::string path_;
-    std::unique_ptr<RealImage> image_;
 public:
-    explicit ImageProxy(std::string p) : path_(std::move(p)) {}
-    void display() override {
-        if (!image_) image_ = std::make_unique<RealImage>(path_);
-        image_->display();
+    explicit ImageProxy(std::string path) : path_(std::move(path)) {}
+    void show() override {
+        if (!real_) real_ = std::make_unique<RealImage>(path_); // 第一次访问才创建
+        real_->show(); // 对调用者仍然是同一个 show 接口
     }
+private:
+    std::string path_;
+    std::unique_ptr<RealImage> real_; // 代理拥有已经加载的真实对象
 };
+
 int main() {
-    ImageProxy proxy("diagram.png");
-    Image& image = proxy;
-    image.display();
-    image.display();
+    ImageProxy image("photo.jpg"); // 此时还没有 RealImage
+    std::cout << "Page ready\n";
+    image.show();
+    image.show(); // 重复访问不再加载
 }
 ```
 
-#### 调用过程、输出与 UML 对应
+输出：
 
-Image 是 Subject，RealImage 是 RealSubject，ImageProxy 是 Proxy。创建代理不加载；第一次显示输出 load diagram.png 和 show diagram.png，第二次只输出 show diagram.png。真实对象在代理中独占拥有，是图中关联的更严格组合实现。
-
-#### 优点、代价与适用边界
-
-优点是延迟、授权、远程访问等策略透明；代价是多一层复杂性，远程代理还会引入网络失败。适合懒加载、权限门面、RPC 替身；直接调用已足够且无访问政策时不必代理。
-
-#### 与相似模式的区别
-
-Decorator 增加功能职责，Proxy 管服务访问；Adapter 改变协议。日志包装可以是装饰器也可以是代理的一部分，必须按主要目的和契约判断。
-
-#### 更深入的 C++ 实现问题
-
-代理不应让客户端误以为远程对象与本地对象完全一样：延迟、失败和重试仍需暴露合理语义。本例单线程；多个线程首次访问须同步，否则 unique_ptr 写入会竞争。
-
-#### 原笔记的基础案例与延伸（审核后保留）
-
----
-
-##### 代码示例
-
-```cpp
-#include <iostream>
-#include <memory>
-using namespace std;
-
-class Subject {
-public:
-    virtual void request() = 0;
-    virtual ~Subject() = default;
-};
-
-class RealSubject : public Subject {
-public:
-    void request() override {
-        cout << "Real subject request\n";
-    }
-};
-
-class Proxy : public Subject {
-private:
-    unique_ptr<RealSubject> realSubject;
-
-public:
-    void request() override {
-        if (!realSubject) {
-            // 懒加载：第一次用时才创建真实对象
-            realSubject = make_unique<RealSubject>();
-        }
-
-        cout << "Proxy before request\n";
-        realSubject->request();
-        cout << "Proxy after request\n";
-    }
-};
+```text
+Page ready
+Load photo.jpg
+Show photo.jpg
+Show photo.jpg
 ```
 
-#### 一句话记忆
+Page ready 出现在 Load 之前，说明代理构造没有加载大图；两次 show 只有一次 Load。调用者只使用 Image 协议，不用手动判断真实对象是否存在。
 
-> 以替身保持同一服务接口，并控制对真实对象的访问。
+#### 4. 回头认识标准角色与 UML
 
-## Creational / 创建型模式
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Image | Subject | 客户端看到的统一协议 |
+| RealImage | RealSubject | 真正加载并显示 |
+| ImageProxy | Proxy | 控制真实对象的创建与访问 |
+
+![Proxy 标准角色 UML](assert/proxy.svg)
+
+图中 Proxy 和 RealSubject 实现同一 Subject，代理再连接真实对象，本例以 unique_ptr 表达创建后的独占管理。 [可编辑 PlantUML 源码](assert/proxy.puml)。
+
+#### 5. 使用边界与相似模式
+
+适合昂贵对象的延迟创建、权限检查等访问控制；加载并未消失，只是推迟到第一次 show。首次访问失败、并发首次加载和缓存释放仍需设计，本例不提供这些保证。
+
+装饰器的主要目的是叠加功能，代理主要控制访问；适配器改变协议，本例则维持相同 Image 接口。远程代理也不会消除网络失败或让远端调用等同本地调用。
+
+**一句话回忆：先给页面一张图片的替身，真正查看时再加载原图。**
+
+## Creational / 创建型：控制创建方式
 
 ### 19. Abstract Factory / 抽象工厂模式 {#abstract-factory}
 
-**所属类别：Creational。** [速查卡片](Design-Patterns-Cheatsheet.md#abstract-factory)
+**所属类别：Creational / 创建型。** [速查卡片](Design-Patterns-Cheatsheet.md#abstract-factory)
 
-#### 核心思想
+#### 1. 给客厅配家具：现代椅子要配现代沙发
 
-为相关产品族提供创建接口，使客户端不依赖具体产品类。
+家具店同时卖现代风格和复古风格，每种风格又有椅子、沙发。布置房间时，希望一次选择风格，就得到一整套搭配一致的家具。
 
-#### 为什么需要：从问题推导结构
+```cpp
+// 思路片段：在各处分别选具体类型，容易配错风格。
+// chair = ModernChair();
+// sofa = VintageSofa(); // 能使用，却不符合整套搭配要求
+```
 
-若按钮和文本框分别由客户端决定具体类型，可能混用不同平台的产品，导致外观或资源约定不一致。需要把“选择产品族”变成一个配置决定。
+如果创建每件家具时都重复判断风格，新增风格或修改搭配要求就会影响许多业务位置。我们想把“选择哪一整套”集中在同一个对象中。
 
-**典型案例：** 跨平台 UI 一次选择整套 Windows 或 Mac 按钮与文本框。
+#### 2. 怎样改造：工厂代表风格，工厂中的方法代表家具种类
 
-先识别产品种类 Button、TextBox；再识别产品族 Windows、Mac；抽象工厂为每个种类定义创建方法，每个具体工厂实现一整行产品族。客户端只拿一个工厂创建所有相关产品。
+FurnitureFactory 提供 createChair 和 createSofa；ModernFactory 只创建现代系列，VintageFactory 只创建复古系列。布置程序接收一个工厂，并只使用 Chair、Sofa 抽象接口。
 
-#### UML 结构与参与者
+抽象工厂提供一族相关产品的创建协议。关键是隔离整套产品的兼容关系，不是简单地数“一次创建几件”。
+
+#### 3. 完整 C++17 示例
+
+```cpp
+#include <iostream>
+#include <memory>
+
+struct Chair {
+    virtual ~Chair() = default;
+    virtual void sit() const = 0;
+};
+struct Sofa {
+    virtual ~Sofa() = default;
+    virtual void relax() const = 0;
+};
+
+class ModernChair final : public Chair {
+public:
+    void sit() const override { std::cout << "Modern chair\n"; }
+};
+class ModernSofa final : public Sofa {
+public:
+    void relax() const override { std::cout << "Modern sofa\n"; }
+};
+class VintageChair final : public Chair {
+public:
+    void sit() const override { std::cout << "Vintage chair\n"; }
+};
+class VintageSofa final : public Sofa {
+public:
+    void relax() const override { std::cout << "Vintage sofa\n"; }
+};
+
+struct FurnitureFactory {
+    virtual ~FurnitureFactory() = default;
+    virtual std::unique_ptr<Chair> createChair() const = 0;
+    virtual std::unique_ptr<Sofa> createSofa() const = 0; // 另一种产品，不是另一种风格
+};
+
+class ModernFactory final : public FurnitureFactory {
+public:
+    std::unique_ptr<Chair> createChair() const override {
+        return std::make_unique<ModernChair>();
+    }
+    std::unique_ptr<Sofa> createSofa() const override {
+        return std::make_unique<ModernSofa>(); // 同一工厂维持同一系列
+    }
+};
+class VintageFactory final : public FurnitureFactory {
+public:
+    std::unique_ptr<Chair> createChair() const override {
+        return std::make_unique<VintageChair>();
+    }
+    std::unique_ptr<Sofa> createSofa() const override {
+        return std::make_unique<VintageSofa>();
+    }
+};
+
+void furnish(const FurnitureFactory& factory) {
+    auto chair = factory.createChair(); // 业务不点名具体风格
+    auto sofa = factory.createSofa();
+    chair->sit();
+    sofa->relax(); // 产品由当前作用域独占，离开后自动释放
+}
+
+int main() {
+    ModernFactory modern;
+    VintageFactory vintage;
+    furnish(modern);
+    furnish(vintage); // 换工厂，不改房间布置流程
+}
+```
+
+输出：
+
+```text
+Modern chair
+Modern sofa
+Vintage chair
+Vintage sofa
+```
+
+furnish 的两次调用使用相同代码，却分别得到两套家具。增加北欧系列时可以新增一套产品和工厂；如果增加“桌子”这种新产品种类，就要扩展工厂接口及各个具体工厂。
+
+#### 4. 回头认识标准角色与 UML
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| FurnitureFactory | AbstractFactory | 定义整族产品的创建协议 |
+| ModernFactory / VintageFactory | ConcreteFactory | 创建一个风格系列 |
+| Chair / Sofa | AbstractProduct A / B | 两种产品等级 |
+| 具体家具类 | ConcreteProduct | 某风格中的某种产品 |
 
 ![Abstract Factory 标准角色 UML](assert/abstract-factory.svg)
 
-AbstractFactory 定义 createProductA/B；ConcreteFactory 创建一致产品族；AbstractProduct 是产品协议；ConcreteProduct 提供族内实现；Client 使用工厂与抽象产品。本文把 PDF 合并表示的产品框展开成 A/B 两个产品等级。图中以一个 ConcreteFactory 代表一个族，代码展开 Windows/Mac 两个族。
+图中产品 A/B 对应椅子/沙发，具体工厂对应风格。选择一个具体工厂保证本例返回同系列，但接口本身不会阻止错误实现混搭产品。 [可编辑 PlantUML 源码](assert/abstract-factory.puml)。
 
-[可编辑 PlantUML 源码](assert/abstract-factory.puml)。角色图根据参考 PDF 重绘，工程变体见下文。
+#### 5. 使用边界与相似模式
 
-#### 完整 C++17 示例
+适合相关产品需成套切换、客户端应远离具体创建类型的系统。新增产品种类会影响所有工厂，类的数量也会增加；只有一个简单产品时不必创建庞大产品族。
 
-```cpp
-#include <iostream>
-#include <memory>
-struct Button {
-    virtual ~Button() = default;
-    virtual void paint() const = 0;
-};
-struct TextBox {
-    virtual ~TextBox() = default;
-    virtual void show() const = 0;
-};
-class WinButton final : public Button {
-    void paint() const override { std::cout << "Windows button\n"; }
-};
-class WinTextBox final : public TextBox {
-    void show() const override { std::cout << "Windows textbox\n"; }
-};
-class MacButton final : public Button {
-    void paint() const override { std::cout << "Mac button\n"; }
-};
-class MacTextBox final : public TextBox {
-    void show() const override { std::cout << "Mac textbox\n"; }
-};
-struct GUIFactory {
-    virtual ~GUIFactory() = default;
-    virtual std::unique_ptr<Button> createButton() const = 0;
-    virtual std::unique_ptr<TextBox> createTextBox() const = 0;
-};
-class WinFactory final : public GUIFactory {
-    std::unique_ptr<Button> createButton() const override { return std::make_unique<WinButton>(); }
-    std::unique_ptr<TextBox> createTextBox() const override { return std::make_unique<WinTextBox>(); }
-};
-class MacFactory final : public GUIFactory {
-    std::unique_ptr<Button> createButton() const override { return std::make_unique<MacButton>(); }
-    std::unique_ptr<TextBox> createTextBox() const override { return std::make_unique<MacTextBox>(); }
-};
-void render(const GUIFactory& factory) {
-    auto button = factory.createButton();
-    auto box = factory.createTextBox();
-    button->paint(); box->show();
-}
-int main() {
-    WinFactory win;
-    MacFactory mac;
-    render(win);
-    render(mac);
-}
-```
+工厂方法把某个创建步骤交给派生类；抽象工厂由一个对象提供整族创建服务，内部可使用工厂方法。建造者关注分步骤组装结果，而这里是创建同一系列的独立产品。
 
-#### 调用过程、输出与 UML 对应
-
-GUIFactory 是 AbstractFactory；Button 与 TextBox 是不同产品等级，Win/Mac 是不同族。render(win) 输出 Windows button/textbox，render(mac) 输出 Mac button/textbox。客户端函数不引用具体产品类型，unique_ptr 明确产品交给客户端拥有。
-
-#### 优点、代价与适用边界
-
-优点是族切换集中、客户端与具体类解耦；代价是新增产品种类要修改工厂接口与所有族。适合跨平台 UI、成套数据库驱动；只有独立产品且不要求族一致时没有必要。
-
-#### 与相似模式的区别
-
-Factory Method 以派生类决定创建类型，Abstract Factory 以一个对象提供整族创建服务；抽象工厂的方法经常由工厂方法实现。区别不是简单计数“一件还是多件”，还要看变化维度与创建协议。
-
-#### 更深入的 C++ 实现问题
-
-普通返回 Button/TextBox 的接口不能在类型系统中完全禁止不同工厂的产品混用；一致性来自客户端统一使用一个族，严格需求可加入族标识或类型参数。新增产品族容易，新增种类较难，这是关键取舍。
-
-#### 原笔记的基础案例与延伸（审核后保留）
-
----
-
-##### 和工厂方法的区别
-
-- **工厂方法**：通过派生类重写创建步骤
-- **抽象工厂**：提供相关产品族的创建协议
-
----
-
-##### 代码示例
-
-```cpp
-#include <iostream>
-#include <memory>
-using namespace std;
-
-class Button {
-public:
-    virtual void paint() = 0;
-    virtual ~Button() = default;
-};
-
-class TextBox {
-public:
-    virtual void show() = 0;
-    virtual ~TextBox() = default;
-};
-
-class WinButton : public Button {
-public:
-    void paint() override {
-        cout << "Windows Button\n";
-    }
-};
-
-class WinTextBox : public TextBox {
-public:
-    void show() override {
-        cout << "Windows TextBox\n";
-    }
-};
-
-class MacButton : public Button {
-public:
-    void paint() override {
-        cout << "Mac Button\n";
-    }
-};
-
-class MacTextBox : public TextBox {
-public:
-    void show() override {
-        cout << "Mac TextBox\n";
-    }
-};
-
-class GUIFactory {
-public:
-    virtual unique_ptr<Button> createButton() = 0;
-    virtual unique_ptr<TextBox> createTextBox() = 0;
-    virtual ~GUIFactory() = default;
-};
-
-class WinFactory : public GUIFactory {
-public:
-    unique_ptr<Button> createButton() override {
-        return make_unique<WinButton>();
-    }
-
-    unique_ptr<TextBox> createTextBox() override {
-        return make_unique<WinTextBox>();
-    }
-};
-
-class MacFactory : public GUIFactory {
-public:
-    unique_ptr<Button> createButton() override {
-        return make_unique<MacButton>();
-    }
-
-    unique_ptr<TextBox> createTextBox() override {
-        return make_unique<MacTextBox>();
-    }
-};
-```
-
----
-
-##### 适用场景
-
-- 要创建“产品族”
-- 不希望混用不同风格产品
-- 系统需要切换整套实现
-
-##### 优缺点
-
-优点：
-
-- 保证同一产品族的一致性
-- 客户端无需关心具体类
-
-缺点：
-
-- 新增“产品等级结构”很麻烦
-- 类数量会增加
-
-#### 一句话记忆
-
-> 为相关产品族提供创建接口，使客户端不依赖具体产品类。
+**一句话回忆：先选家具系列的工厂，再让它配齐同风格的椅子和沙发。**
 
 ### 20. Builder / 建造者模式 {#builder}
 
-**所属类别：Creational。** [速查卡片](Design-Patterns-Cheatsheet.md#builder)
+**所属类别：Creational / 创建型。** [速查卡片](Design-Patterns-Cheatsheet.md#builder)
 
-#### 核心思想
+#### 1. 安排周末旅行：穷游和度假都要确定交通、住宿与活动
 
-把复杂对象的构造过程与表示分离，使同一构造步骤可以产生不同结果。
+两种周末旅行都需要选择交通、安排住宿、选择活动。穷游用大巴、青旅和徒步；度假用飞机、酒店和水疗。如果直接传一串参数，顺序和必填项就容易混乱。
 
-#### 为什么需要：从问题推导结构
+```cpp
+// 思路片段：长参数列表本身没有说明构建过程和完整性要求。
+// Trip trip("Bus", "Hostel", "Hiking");
+// Trip holiday("Plane", "Resort", "Spa");
+```
 
-原笔记多参数 Person 构造函数说明了可读性问题，但 GoF Builder 还强调同一过程能构造不同表示。若每种格式各自重复业务收集与步骤排序，新增格式容易造成报告内容不一致。
+参数少时直接构造完全合理。但构建步骤更多、结果有多种搭配时，我们希望复用一套安排流程，让不同构建者决定每一步填入什么，并在交付前检查是否完整。
 
-**典型案例：** 报告导出按标题与正文两步构建文本或 HTML 表示。
+#### 2. 怎样改造：流程由安排者组织，每一步由构建者完成
 
-让 Director 固定报告构造步骤；Builder 定义 title/body；ConcreteBuilder 选择文本或 HTML 表示并返回结果。原笔记链式 ComputerBuilder 是实用变体，Director 在这种变体中可由客户端承担。
+TripBuilder 约定交通、住宿、活动三个构建步骤；BudgetBuilder 与 LuxuryBuilder 填写不同内容。Planner 执行同一流程，最后取得 Trip。
 
-#### UML 结构与参与者
+建造者把复杂结果的构建过程与具体表示或配置分开。这里确实有统一流程、可替换步骤和结果交付，不是仅仅给 setter 返回自身实现链式调用。
+
+#### 3. 完整 C++17 示例
+
+```cpp
+#include <iostream>
+#include <stdexcept>
+#include <string>
+
+struct Trip {
+    std::string transport;
+    std::string hotel;
+    std::string activity;
+    void show() const {
+        std::cout << transport << " | " << hotel << " | " << activity << '\n';
+    }
+};
+
+class TripBuilder {
+public:
+    virtual ~TripBuilder() = default;
+    void reset() { trip_ = Trip{}; } // 重用构建者前清理上一次结果
+    virtual void arrangeTransport() = 0;
+    virtual void bookHotel() = 0;
+    virtual void chooseActivity() = 0;
+    Trip result() const {
+        if (trip_.transport.empty() || trip_.hotel.empty() || trip_.activity.empty()) {
+            throw std::logic_error("incomplete trip"); // 不能交付半成品
+        }
+        return trip_; // 交付独立的值，不暴露构建者内部引用
+    }
+protected:
+    Trip trip_; // 构建期间的状态由构建者保存
+};
+
+class BudgetBuilder final : public TripBuilder {
+public:
+    void arrangeTransport() override { trip_.transport = "Bus"; }
+    void bookHotel() override { trip_.hotel = "Hostel"; }
+    void chooseActivity() override { trip_.activity = "Hiking"; }
+};
+class LuxuryBuilder final : public TripBuilder {
+public:
+    void arrangeTransport() override { trip_.transport = "Plane"; }
+    void bookHotel() override { trip_.hotel = "Resort"; }
+    void chooseActivity() override { trip_.activity = "Spa"; }
+};
+
+class Planner {
+public:
+    Trip weekend(TripBuilder& builder) const {
+        builder.reset();
+        builder.arrangeTransport();
+        builder.bookHotel();
+        builder.chooseActivity();
+        return builder.result(); // 同一流程，不知道每一步的具体选项
+    }
+};
+
+int main() {
+    Planner planner;
+    BudgetBuilder budget;
+    LuxuryBuilder luxury;
+    planner.weekend(budget).show();
+    planner.weekend(luxury).show();
+}
+```
+
+输出：
+
+```text
+Bus | Hostel | Hiking
+Plane | Resort | Spa
+```
+
+Planner 两次都调用相同三步，却得到不同旅行计划。结果按值返回，构建者下一次 reset 不会把已经交付的计划清空；增加新套餐主要增加另一种构建者。
+
+#### 4. 回头认识标准角色与 UML
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Planner | Director | 组织构建步骤 |
+| TripBuilder | Builder | 规定步骤并保存中间状态 |
+| BudgetBuilder / LuxuryBuilder | ConcreteBuilder | 填写具体内容 |
+| Trip | Product | 交付的完整结果 |
 
 ![Builder 标准角色 UML](assert/builder.svg)
 
-Director 调度 construct；Builder 定义 buildPart；ConcreteBuilder 保存构造中的状态并提供 getResult；Product 是结果对象，本文补充 PDF 未展开的 Product 角色。
+Director 使用 Builder，但不要求拥有它；本例以引用借用构建者。不同结果既可以是不同表示，也可以像本例一样是同一结果类型的不同配置。 [可编辑 PlantUML 源码](assert/builder.puml)。
 
-[可编辑 PlantUML 源码](assert/builder.puml)。角色图根据参考 PDF 重绘，工程变体见下文。
+#### 5. 使用边界与相似模式
 
-#### 完整 C++17 示例
+适合构建步骤多、有多种生成方式、需控制完整性的对象。小型值对象优先用清晰构造函数或聚合初始化；不要为了模式增加重复的 setter。本例只生成计划，不做真实预订或跨服务事务。
 
-```cpp
-#include <iostream>
-#include <string>
-struct Builder {
-    virtual ~Builder() = default;
-    virtual void reset() = 0;
-    virtual void title(const std::string&) = 0;
-    virtual void body(const std::string&) = 0;
-};
-class TextBuilder final : public Builder {
-    std::string result_;
-public:
-    void reset() override { result_.clear(); }
-    void title(const std::string& s) override { result_ += s + "\n"; }
-    void body(const std::string& s) override { result_ += s + "\n"; }
-    std::string result() const { return result_; }
-};
-class HtmlBuilder final : public Builder {
-    std::string result_;
-public:
-    void reset() override { result_.clear(); }
-    void title(const std::string& s) override { result_ += "<h1>" + s + "</h1>"; }
-    void body(const std::string& s) override { result_ += "<p>" + s + "</p>"; }
-    std::string result() const { return result_; }
-};
-class ReportDirector {
-public:
-    void construct(Builder& b) const {
-        b.reset();
-        b.title("Build report");
-        b.body("Success");
-    }
-};
-int main() {
-    ReportDirector director;
-    TextBuilder text;
-    HtmlBuilder html;
-    director.construct(text);
-    director.construct(html);
-    std::cout << text.result() << html.result() << '\n';
-}
-```
+抽象工厂创建整族独立产品；建造者逐步产生一个复杂结果。模板方法把流程和可变步骤放在同一继承体系，建造者的 Director 与 Builder 则是分开的对象。
 
-#### 调用过程、输出与 UML 对应
-
-ReportDirector 是 Director；TextBuilder/HtmlBuilder 是 ConcreteBuilder；std::string 是 Product。相同的标题/正文步骤产生两种表示；导演只知道 Builder，不知道结果是否包含 HTML 标签。图用关联，因为导演没有拥有本例建造者。
-
-#### 优点、代价与适用边界
-
-优点是构造顺序与结果表示独立、能集中验证；代价是更多类与中间状态。适合复杂配置、报告、协议消息；简单聚合结构可以直接初始化，无需 Builder。
-
-#### 与相似模式的区别
-
-Abstract Factory 直接创建一族产品，Builder 分步骤组装一个复杂结果；Factory Method 决定实例化类型。链式 setter 只是调用风格，只有管理构造过程与结果职责才体现建造者意图。
-
-#### 更深入的 C++ 实现问题
-
-应定义重复构建后的 reset 行为、必填字段检查及 build 后还能否使用。本例 reset 后再构造，返回独立字符串值。HTML 示例用固定可信文本演示表示差异；处理外部输入时需转义字符，不能直接拼接。
-
-#### 原笔记的基础案例与延伸（审核后保留）
-
----
-
-##### 为什么需要它
-
-如果一个对象有很多参数，直接用构造函数会变成：
-
-```cpp
-Person p("Zhang", 20, "Xi'an", "student", true, false, 178, 70);
-```
-
-这种可读性很差，也容易传错顺序。
-
-Builder 的思想是：一步一步构造。
-
----
-
-##### 代码示例
-
-```cpp
-#include <iostream>
-#include <string>
-using namespace std;
-
-class Computer {
-public:
-    string cpu;
-    string gpu;
-    string memory;
-    string disk;
-
-    void show() const {
-        cout << "CPU: " << cpu << endl;
-        cout << "GPU: " << gpu << endl;
-        cout << "Memory: " << memory << endl;
-        cout << "Disk: " << disk << endl;
-    }
-};
-
-class ComputerBuilder {
-private:
-    Computer computer;
-
-public:
-    ComputerBuilder& setCPU(const string& c) {
-        computer.cpu = c;
-        return *this; // 返回自身，支持链式调用
-    }
-
-    ComputerBuilder& setGPU(const string& g) {
-        computer.gpu = g;
-        return *this;
-    }
-
-    ComputerBuilder& setMemory(const string& m) {
-        computer.memory = m;
-        return *this;
-    }
-
-    ComputerBuilder& setDisk(const string& d) {
-        computer.disk = d;
-        return *this;
-    }
-
-    Computer build() {
-        return computer;
-    }
-};
-
-int main() {
-    Computer pc = ComputerBuilder()
-                    .setCPU("Intel i7")
-                    .setGPU("RTX 4060")
-                    .setMemory("16GB")
-                    .setDisk("1TB SSD")
-                    .build();
-
-    pc.show();
-    return 0;
-}
-```
-
----
-
-##### 适用场景
-
-- 对象创建步骤多
-- 参数多，构造函数可读性差
-- 希望分步骤构造
-
-##### 优缺点
-
-优点：
-
-- 可读性强
-- 构建过程清晰
-- 适合复杂对象
-
-缺点：
-
-- 代码量会增加
-- 对简单对象可能显得过度设计
-
-#### 一句话记忆
-
-> 把复杂对象的构造过程与表示分离，使同一构造步骤可以产生不同结果。
+**一句话回忆：安排者负责按步骤做事，不同构建者负责每一步怎样填，最后交付完整计划。**
 
 ### 21. Factory Method / 工厂方法模式 {#factory-method}
 
-**所属类别：Creational。** [速查卡片](Design-Patterns-Cheatsheet.md#factory-method)
+**所属类别：Creational / 创建型。** [速查卡片](Design-Patterns-Cheatsheet.md#factory-method)
 
-#### 核心思想
+#### 1. 披萨店和面馆，接单流程相同，做出的餐点不同
 
-定义创建产品的接口，并由派生类决定实例化哪一种产品。
+餐馆都先接单，再准备餐点、交给顾客。若公共接单流程直接创建 Pizza，它就被绑在披萨店上；换成面馆时可能又得复制整个流程。
 
-#### 为什么需要：从问题推导结构
+```cpp
+// 思路片段：公共流程里直接写死具体产品。
+// receiveOrder();
+// Pizza meal;
+// meal.eat();
+```
 
-业务流程既要创建目的地又要执行公共导出步骤。若直接 new ConsoleSink，替换目的地就得改流程。需要一个可重写的创建步骤，而让其余工作流继续复用。
+我们希望公共流程保留在 Restaurant，具体做披萨还是面条，由具体店铺决定，而不是在公共流程里加越来越多的类型分支。
 
-**典型案例：** 日志导出工作流由派生导出器决定创建控制台还是文件目的地。
+#### 2. 怎样改造：把“创建餐点”留成派生类可替换的一步
 
-Creator 保存公共业务方法 anOperation；它调用虚 factoryMethod 获取抽象 Product；ConcreteCreator 重写创建方法返回 ConcreteProduct。选择具体 Creator 的地方仍可能依赖配置，但使用产品的公共业务代码无需知道具体产品。
+Restaurant::serve 固定接单和使用餐点的流程，内部调用虚函数 createMeal。PizzaShop、NoodleShop 覆盖这个创建步骤，返回 Meal 接口。
 
-#### UML 结构与参与者
+工厂方法模式的重点是通过派生实现定制创建决定；不是任意一个名字叫 create 的函数都属于这个模式。
+
+#### 3. 完整 C++17 示例
+
+```cpp
+#include <iostream>
+#include <memory>
+
+struct Meal {
+    virtual ~Meal() = default;
+    virtual void eat() const = 0;
+};
+class Pizza final : public Meal {
+public:
+    void eat() const override { std::cout << "Eat pizza\n"; }
+};
+class Noodles final : public Meal {
+public:
+    void eat() const override { std::cout << "Eat noodles\n"; }
+};
+
+class Restaurant {
+public:
+    virtual ~Restaurant() = default;
+    void serve() const {
+        std::cout << "Order received\n";
+        auto meal = createMeal(); // 工厂方法：把创建决定交给派生店铺
+        meal->eat(); // 公共流程只依赖 Meal 协议
+    }
+protected:
+    virtual std::unique_ptr<Meal> createMeal() const = 0;
+};
+
+class PizzaShop final : public Restaurant {
+protected:
+    std::unique_ptr<Meal> createMeal() const override {
+        return std::make_unique<Pizza>();
+    }
+};
+class NoodleShop final : public Restaurant {
+protected:
+    std::unique_ptr<Meal> createMeal() const override {
+        return std::make_unique<Noodles>();
+    }
+};
+
+int main() {
+    PizzaShop pizzaShop;
+    NoodleShop noodleShop;
+    pizzaShop.serve();
+    noodleShop.serve(); // 同一个 serve 流程，得到不同具体产品
+}
+```
+
+输出：
+
+```text
+Order received
+Eat pizza
+Order received
+Eat noodles
+```
+
+serve 没有判断店铺类型；调用虚函数时，具体店铺决定创建哪种 Meal。新增饺子馆需要增加餐点与对应店铺，公共接单流程不必复制。
+
+#### 4. 回头认识标准角色与 UML
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Restaurant | Creator | 提供公共流程并声明工厂方法 |
+| PizzaShop / NoodleShop | ConcreteCreator | 实现具体创建决定 |
+| Meal / Pizza / Noodles | Product / ConcreteProduct | 被公共流程使用的产品 |
 
 ![Factory Method 标准角色 UML](assert/factory-method.svg)
 
-Product 定义产品协议；ConcreteProduct 实现协议；Creator 定义 factoryMethod 和使用产品的操作；ConcreteCreator 决定实际创建类型。
+图中 Creator 不只负责构造，还会使用创建出的 Product；本例 serve 正是那个复用产品接口的公共操作。各工厂实现承诺返回非空产品。 [可编辑 PlantUML 源码](assert/factory-method.puml)。
 
-[可编辑 PlantUML 源码](assert/factory-method.puml)。角色图根据参考 PDF 重绘，工程变体见下文。
+#### 5. 使用边界与相似模式
 
-#### 完整 C++17 示例
+适合框架要复用流程、但允许扩展者决定具体产品的情况。代价是多了创建者层次；只是按一个字符串创建对象时，普通函数或简单工厂往往更直接。本例通过 unique_ptr 返回拥有权，不做缓存共享。
 
-```cpp
-#include <iostream>
-#include <memory>
-#include <sstream>
-#include <string>
-struct Sink {
-    virtual ~Sink() = default;
-    virtual void write(const std::string&) = 0;
-};
-class ConsoleSink final : public Sink {
-    void write(const std::string& s) override { std::cout << "console: " << s << '\n'; }
-};
-class BufferedSink final : public Sink {
-    std::ostringstream buffer_;
-    void write(const std::string& s) override {
-        buffer_ << s;
-        std::cout << "buffer: " << buffer_.str() << '\n';
-    }
-};
-class Exporter {
-protected:
-    virtual std::unique_ptr<Sink> createSink() const = 0;
-public:
-    virtual ~Exporter() = default;
-    void run() const {
-        auto sink = createSink();
-        sink->write("report ready"); // 公共业务流程
-    }
-};
-class ConsoleExporter final : public Exporter {
-    std::unique_ptr<Sink> createSink() const override { return std::make_unique<ConsoleSink>(); }
-};
-class BufferedExporter final : public Exporter {
-    std::unique_ptr<Sink> createSink() const override { return std::make_unique<BufferedSink>(); }
-};
-int main() {
-    ConsoleExporter console;
-    BufferedExporter buffered;
-    console.run(); buffered.run();
-}
-```
+一个内部 switch(type) 的创建函数通常称为简单工厂，不是这里通过派生类覆盖创建步骤的结构。抽象工厂提供整族创建服务；两者不能只按返回产品的数量来区分。
 
-#### 调用过程、输出与 UML 对应
-
-Exporter 是 Creator，run 是 anOperation，createSink 是 factoryMethod；两个 Exporter 子类对应 ConcreteCreator。两次运行分别输出 console: report ready 与 buffer: report ready。缓冲区用于模拟不同后端，示例没有实际写文件。
-
-#### 优点、代价与适用边界
-
-优点是创建变化与公共流程隔离；代价是新增产品可能增加 Creator 子类。适合框架扩展、导出/解析后端；一个固定构造函数或简单注册表足够时不必派生工厂。
-
-#### 与相似模式的区别
-
-一个含 switch 的 create(type) 通常是 Simple Factory，不是 GoF Factory Method 的典型派生结构。Abstract Factory 切换产品族；Factory Method 的判据是把创建决定留给派生类，产品数并不是唯一判据。
-
-#### 更深入的 C++ 实现问题
-
-原笔记 ShapeFactory 的虚创建方法符合工厂方法，但未展示 PDF 的 anOperation；这里补齐公共业务方法。unique_ptr<Base> 返回类型在重写中必须一致，不能像裸指针协变那样改成 unique_ptr<Derived>。
-
-#### 原笔记的基础案例与延伸（审核后保留）
-
----
-
-##### 为什么需要它
-
-假设你有一个图形系统：
-
-- `Circle`
-- `Rectangle`
-
-如果你在业务代码里直接写：
-
-```cpp
-Shape* s = new Circle();
-```
-
-那么业务代码就和具体类 `Circle` 耦合死了。  
-以后想替换成 `Rectangle` 或新增 `Triangle`，就要改业务代码。
-
-工厂方法模式把“创建哪种对象”封装起来，从而降低耦合。
-
----
-
-##### 结构
-
-- 抽象产品（Product）
-- 具体产品（ConcreteProduct）
-- 抽象工厂（Creator）
-- 具体工厂（ConcreteCreator）
-
----
-
-##### 代码示例
-
-```cpp
-#include <iostream>
-#include <memory>
-using namespace std;
-
-// 抽象产品
-class Shape {
-public:
-    virtual void draw() = 0;
-    virtual ~Shape() = default;
-};
-
-// 具体产品：圆形
-class Circle : public Shape {
-public:
-    void draw() override {
-        cout << "Draw Circle\n";
-    }
-};
-
-// 具体产品：矩形
-class Rectangle : public Shape {
-public:
-    void draw() override {
-        cout << "Draw Rectangle\n";
-    }
-};
-
-// 抽象工厂
-class ShapeFactory {
-public:
-    virtual unique_ptr<Shape> createShape() = 0;
-    virtual ~ShapeFactory() = default;
-};
-
-// 具体工厂：专门创建 Circle
-class CircleFactory : public ShapeFactory {
-public:
-    unique_ptr<Shape> createShape() override {
-        return make_unique<Circle>();
-    }
-};
-
-// 具体工厂：专门创建 Rectangle
-class RectangleFactory : public ShapeFactory {
-public:
-    unique_ptr<Shape> createShape() override {
-        return make_unique<Rectangle>();
-    }
-};
-
-int main() {
-    unique_ptr<ShapeFactory> factory = make_unique<CircleFactory>();
-
-    // 客户端并不知道具体 new 了什么，只知道拿到了一个 Shape
-    unique_ptr<Shape> shape = factory->createShape();
-    shape->draw();
-
-    return 0;
-}
-```
-
----
-
-##### 适用场景
-
-- 创建逻辑复杂
-- 希望把创建和使用分离
-- 未来可能扩展更多具体类型
-
-##### 优点
-
-- 降低客户端和具体类耦合
-- 更利于扩展
-- 符合开闭原则
-
-##### 缺点
-
-- 类数量增加
-- 结构更复杂
-
-#### 一句话记忆
-
-> 定义创建产品的接口，并由派生类决定实例化哪一种产品。
+**一句话回忆：接单流程写在餐馆里，做哪种餐点由具体店铺决定。**
 
 ### 22. Prototype / 原型模式 {#prototype}
 
-**所属类别：Creational。** [速查卡片](Design-Patterns-Cheatsheet.md#prototype)
+**所属类别：Creational / 创建型。** [速查卡片](Design-Patterns-Cheatsheet.md#prototype)
 
-#### 核心思想
+#### 1. 游戏编辑器：复制已经配好装备的怪物
 
-通过多态复制已有实例来创建同种具体类型的新对象。
+关卡设计师已经给一个守卫配置了名字和装备，希望复制它，再把副本改成巡逻兵。如果重新调用复杂构造流程并手动逐项复制配置，就容易漏掉字段。
 
-#### 为什么需要：从问题推导结构
+```cpp
+// 思路片段：每增加一个可配置字段，手工复制都可能漏改。
+// Goblin copy(templateMonster.name(), templateMonster.items());
+```
 
-若客户端只持有 Layer 抽象引用，直接按基类拷贝会切片，客户端又不应该识别所有派生类型并手写构造参数。对象自己最了解如何复制具体类型与内部状态。
+编辑器可能只持有 Monster 接口，不知道具体是哥布林还是其他怪物。它需要“复制这个已有对象”，同时保留对象的具体类型，不能只拷贝基类那一部分。
 
-**典型案例：** 编辑器复制用户已经配置好的一种绘图图层。
+#### 2. 怎样改造：让每种对象自己实现 clone
 
-Prototype 声明虚 clone；ConcretePrototype 使用自己的拷贝规则创建实例；客户端调用 clone 获得独立对象。原型不仅是“复制数据”，还提供在不知道具体类型时创建该类型对象的协议。
+Monster 提供 clone，Goblin 用自己的拷贝构造生成同类型对象。调用者通过抽象接口取得拥有权，再独立修改副本。
 
-#### UML 结构与参与者
+原型模式通过复制已有实例创建新对象。复制怎样处理资源，必须由具体类型决定，不能假设任何成员都能安全地深拷贝。
 
-![Prototype 标准角色 UML](assert/prototype.svg)
-
-Prototype 定义 clone；ConcretePrototype1/2 实现各自的复制；Client 持有原型并调用 clone。原型注册表是可选的补充，并非模式必需角色。
-
-[可编辑 PlantUML 源码](assert/prototype.puml)。角色图根据参考 PDF 重绘，工程变体见下文。
-
-#### 完整 C++17 示例
+#### 3. 完整 C++17 示例
 
 ```cpp
 #include <iostream>
@@ -2893,910 +2385,179 @@ Prototype 定义 clone；ConcretePrototype1/2 实现各自的复制；Client 持
 #include <string>
 #include <utility>
 #include <vector>
-struct Layer {
-    virtual ~Layer() = default;
-    virtual std::unique_ptr<Layer> clone() const = 0;
-    virtual void add(int point) = 0;
+
+struct Monster {
+    virtual ~Monster() = default;
+    virtual std::unique_ptr<Monster> clone() const = 0;
+    virtual void rename(std::string name) = 0;
+    virtual void addItem(std::string item) = 0;
     virtual void show() const = 0;
 };
-class Polyline final : public Layer {
-    std::string color_;
-    std::vector<int> points_;
+
+class Goblin final : public Monster {
 public:
-    explicit Polyline(std::string c) : color_(std::move(c)) {}
-    std::unique_ptr<Layer> clone() const override {
-        return std::make_unique<Polyline>(*this);
+    Goblin(std::string name, std::vector<std::string> items)
+        : name_(std::move(name)), items_(std::move(items)) {}
+    std::unique_ptr<Monster> clone() const override {
+        return std::make_unique<Goblin>(*this); // 保留 Goblin 类型，不切片
     }
-    void add(int p) override { points_.push_back(p); }
-    void show() const override { std::cout << color_ << " points=" << points_.size() << '\n'; }
-};
-int main() {
-    std::unique_ptr<Layer> original = std::make_unique<Polyline>("blue");
-    original->add(10);
-    auto copy = original->clone();
-    copy->add(20);
-    original->show();
-    copy->show();
-}
-```
-
-#### 调用过程、输出与 UML 对应
-
-Layer 是 Prototype，Polyline 是 ConcretePrototype。通过 Layer 调用 clone 仍得到 Polyline；原对象输出 blue points=1，副本输出 blue points=2，说明 vector 的值拷贝没有共享可变坐标。图中第二种具体原型是标准结构的可选扩展，本例只实现一种。
-
-#### 优点、代价与适用边界
-
-优点是保留动态类型与配置、客户端不依赖构造细节；代价是必须定义资源复制语义，深拷贝成本未必小。适合预配置模板、多态文档；简单值对象的普通拷贝已足够时不用虚 clone。
-
-#### 与相似模式的区别
-
-Builder 按步骤重新构造，Prototype 从已有实例复制；Flyweight 共享已有状态，Prototype 通常建立独立可修改实例；Memento 目标是恢复而非创建。
-
-#### 更深入的 C++ 实现问题
-
-原笔记“复制比重新构造快”需要按资源与算法衡量，不能保证。vector/string 的值拷贝自然产生独立存储；unique_ptr 需要显式深拷贝；shared_ptr 拷贝共享资源；文件句柄可能不可复制或需重新打开。
-
-#### 原笔记的基础案例与延伸（审核后保留）
-
----
-
-##### 代码示例
-
-```cpp
-#include <iostream>
-#include <memory>
-using namespace std;
-
-class Prototype {
-public:
-    virtual unique_ptr<Prototype> clone() const = 0;
-    virtual void show() const = 0;
-    virtual ~Prototype() = default;
-};
-
-class ConcretePrototype : public Prototype {
-private:
-    int value;
-
-public:
-    ConcretePrototype(int v) : value(v) {}
-
-    unique_ptr<Prototype> clone() const override {
-        // 调用拷贝构造复制自己
-        return make_unique<ConcretePrototype>(*this);
-    }
-
+    void rename(std::string name) override { name_ = std::move(name); }
+    void addItem(std::string item) override { items_.push_back(std::move(item)); }
     void show() const override {
-        cout << "value = " << value << endl;
+        std::cout << name_ << ':';
+        for (const auto& item : items_) std::cout << ' ' << item;
+        std::cout << '\n';
     }
+private:
+    std::string name_;
+    std::vector<std::string> items_; // 值成员的复制会得到独立内容
 };
 
 int main() {
-    unique_ptr<Prototype> p1 = make_unique<ConcretePrototype>(42);
-    unique_ptr<Prototype> p2 = p1->clone();
-
-    p1->show();
-    p2->show();
-
-    return 0;
+    Goblin guard("Guard", {"spear"});
+    const Monster& prototype = guard; // 编辑器只认识抽象接口
+    auto patrol = prototype.clone();
+    patrol->rename("Patrol");
+    patrol->addItem("shield");
+    guard.show();   // 原对象不受副本修改影响
+    patrol->show();
 }
 ```
 
----
+输出：
 
-##### 浅拷贝和深拷贝
+```text
+Guard: spear
+Patrol: spear shield
+```
 
-这是原型模式常见坑点。
+clone 虽然从 Monster 接口调用，实际创建的是 Goblin；副本多一件盾牌，原守卫仍只有长矛。新增怪物类型时，编辑器继续使用同一 clone 协议。
 
-如果对象内部有指针、动态内存、文件句柄等资源，复制时必须考虑：
+#### 4. 回头认识标准角色与 UML
 
-- **浅拷贝**：只复制指针值，两个对象指向同一块资源
-- **深拷贝**：复制资源本身，每个对象有独立副本
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Monster | Prototype | 约定多态复制接口 |
+| Goblin | ConcretePrototype | 决定具体类型的复制方式 |
+| main 中的编辑器调用 | Client | 从已有实例创建副本 |
 
-所以原型模式经常和“拷贝控制”一起考。
+![Prototype 标准角色 UML](assert/prototype.svg)
 
-#### 一句话记忆
+图中客户端通过 Prototype 发起 clone，对应 prototype.clone()；原型注册表是可选的，本例不需要为了演示再加一层查表。 [可编辑 PlantUML 源码](assert/prototype.puml)。
 
-> 通过多态复制已有实例来创建同种具体类型的新对象。
+#### 5. 使用边界与相似模式
+
+适合需要复制复杂配置或运行时具体类型的对象。clone 不保证比构造更快；含 shared_ptr 的成员可能继续共享资源，unique_ptr、文件句柄等需显式设计复制语义。返回基类值可能切片，应使用合适的多态返回协议。
+
+备忘录恢复已有对象的状态，原型创建一个新对象；享元强调共享同一份可复用状态，原型通常希望副本可以独立修改，但也可按明确契约共享只读资源。
+
+**一句话回忆：先复制一只配好的怪物，再只改副本不同的地方。**
 
 ### 23. Singleton / 单例模式 {#singleton}
 
-**所属类别：Creational。** [速查卡片](Design-Patterns-Cheatsheet.md#singleton)
+**所属类别：Creational / 创建型。** [速查卡片](Design-Patterns-Cheatsheet.md#singleton)
 
-#### 核心思想
+#### 1. 应用里只有一套全局设置，怎样避免随手创建第二份？
 
-限制一个类只有一个实例，并提供全局访问入口。
+假设一个小应用明确只需要一套进程内设置，各个界面读取同一份主题。普通类允许任意构造，窗口各自 new 一份后，主题可能不同步。
 
-#### 为什么需要：从问题推导结构
+```cpp
+// 思路片段：构造公开时，调用者可创建互不相关的设置。
+// Settings first;
+// Settings second; // first 改成深色，并不会自动影响 second
+```
 
-如果业务真的要求唯一的协调者，允许任意构造会产生多个不一致配置。但“日志系统”“连接池”这些名字本身并不证明需要唯一：测试、多个工程窗口或多租户环境常需要多实例。
+只有在业务确实要求这种唯一范围时，才需要限制实例数；“大家目前用同一份”也可以通过 main 创建对象后传引用实现，不必自动选择单例。
 
-**典型案例：** 在明确只有一套进程日志配置的程序中提供统一日志入口。
+#### 2. 怎样改造：限制构造与复制，用统一入口返回同一个实例
 
-先确认唯一范围与生命周期；把构造函数隐藏；禁用复制与赋值；instance 返回函数局部 static 引用。调用者借用对象而不拥有对象，不得 delete 返回地址。
+私有构造阻止类外随意创建，禁用复制与移动阻止再造一个对象。instance 中的函数局部 static 首次调用时构造，后续返回同一引用。
 
-#### UML 结构与参与者
+单例模式同时强调受约束的实例数量和可访问入口。它带来全局依赖，方便调用的同时也使测试隔离与生命周期安排更难。
+
+#### 3. 完整 C++17 示例
+
+```cpp
+#include <iostream>
+#include <string>
+#include <utility>
+
+class AppSettings {
+public:
+    static AppSettings& instance() {
+        static AppSettings settings; // C++11 起，首次初始化有并发保护
+        return settings; // 返回借用引用；调用者不得 delete
+    }
+
+    AppSettings(const AppSettings&) = delete;
+    AppSettings& operator=(const AppSettings&) = delete;
+    AppSettings(AppSettings&&) = delete;
+    AppSettings& operator=(AppSettings&&) = delete; // 禁止复制或移动出第二份
+
+    void setTheme(std::string theme) { theme_ = std::move(theme); }
+    const std::string& theme() const { return theme_; }
+
+private:
+    AppSettings() = default; // 类外不能直接构造
+    std::string theme_ = "light";
+};
+
+int main() {
+    auto& first = AppSettings::instance(); // 必须用引用，不复制返回对象
+    auto& second = AppSettings::instance();
+    first.setTheme("dark");
+    std::cout << second.theme() << '\n'; // 同一个对象，所以看到同一次修改
+    std::cout << std::boolalpha << "Same instance: " << (&first == &second) << '\n';
+}
+```
+
+输出：
+
+```text
+dark
+Same instance: true
+```
+
+两次 instance 返回相同地址，并不是每次创建新设置。修改后另一处读取到 dark，证明它们访问同一个对象；构造私有和禁用复制共同限制了常规创建路径。
+
+#### 4. 回头认识标准角色与 UML
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| AppSettings | Singleton | 限制构造并保存唯一实例 |
+| instance | 全局访问入口 | 返回已构造对象的引用 |
 
 ![Singleton 标准角色 UML](assert/singleton.svg)
 
-Singleton 保存 uniqueInstance、singletonData，并以静态 instance 提供访问。C++ 局部 static 是静态成员指针结构的现代实现变体，返回引用表达非空借用。
+图中的 uniqueInstance 在本例用函数局部 static 表达，而不是手工管理静态裸指针。该变体通常称为 Meyers Singleton。 [可编辑 PlantUML 源码](assert/singleton.puml)。
 
-[可编辑 PlantUML 源码](assert/singleton.puml)。角色图根据参考 PDF 重绘，工程变体见下文。
+#### 5. 使用边界与相似模式
 
-#### 完整 C++17 示例
+局部 static 只保护初始化，不自动保护 setTheme 与 theme 的并发访问；本例单线程使用。退出时的静态析构顺序、初始化递归和动态库边界也要单独考虑，不能宣称全系统永远只有一份。
 
-```cpp
-#include <iostream>
-#include <mutex>
-#include <string>
-class Logger {
-    std::mutex mutex_;
-    Logger() = default;
-public:
-    Logger(const Logger&) = delete;
-    Logger& operator=(const Logger&) = delete;
-    Logger(Logger&&) = delete;
-    Logger& operator=(Logger&&) = delete;
-    static Logger& instance() {
-        static Logger logger;
-        return logger;
-    }
-    void log(const std::string& message) {
-        std::lock_guard<std::mutex> guard(mutex_);
-        std::cout << "[LOG] " << message << '\n';
-    }
-};
-int main() {
-    auto& first = Logger::instance();
-    auto& second = Logger::instance();
-    first.log("ready");
-    std::cout << std::boolalpha << (&first == &second) << '\n';
-}
-```
+若真实需求只是“本次应用运行共用一个对象”，优先考虑在 main 创建并传引用，测试时就能换另一份。只有确需类型级唯一约束时再选择单例。
 
-#### 调用过程、输出与 UML 对应
+享元按键共享多份数据，单例限制一个类型的实例；普通全局对象提供共享访问，却不一定禁止创建同类型的其他对象。依赖注入能保持业务中共用一份，同时避免把唯一性写死在类型里。
 
-Logger 是 Singleton，instance 是全局入口，局部 static logger 是唯一实例。输出 [LOG] ready 和 true。锁保护日志操作，初始化保护来自语言规则；二者是不同保证，不能混为一谈。
+**一句话回忆：确实只允许一份时，收起构造入口，通过 instance 借用同一个对象。**
 
-#### 优点、代价与适用边界
+## 容易混淆的选择
 
-优点是约束实例数且入口集中；代价是全局依赖、测试隔离困难、销毁顺序难控制。仅适合确有唯一性约束的基础服务；通常优先在组合根创建一个对象并通过依赖注入传递。
+先问“我主要想隔离什么变化”，不要只比较类图长得像不像。
 
-#### 与相似模式的区别
+| 对比 | 关键问题 |
+| --- | --- |
+| [策略](#strategy) / [状态](#state) | 主动选择一种做法，还是对象当前阶段决定允许的行为与转换？ |
+| [适配器](#adapter) / [装饰器](#decorator) / [代理](#proxy) | 要对齐接口、叠加职责，还是控制真实对象的访问？ |
+| [外观](#facade) / [中介者](#mediator) | 为外部简化入口，还是集中协调内部对象交互？ |
+| [工厂方法](#factory-method) / [抽象工厂](#abstract-factory) / [建造者](#builder) | 定制创建步骤、切换兼容产品族，还是按步骤交付一个复杂结果？ |
+| [命令](#command) / [备忘录](#memento) | 保存要执行的行为，还是保存可恢复的状态？ |
+| [原型](#prototype) / [享元](#flyweight) | 创建可独立修改的副本，还是共享重复的数据？ |
 
-Flyweight 按键共享许多实例，Singleton 只限制一个类的实例数；普通全局对象提供访问但不一定禁止额外构造。依赖注入可保持应用中只有一份服务，同时让类型本身仍可实例化。
+只有变化确实带来维护成本时，增加抽象才有价值。普通函数、值类型、条件分支和 Lambda 仍然是合理选择，模式也可以组合使用。
 
-#### 更深入的 C++ 实现问题
+## 参考与图示说明 {#audit-record}
 
-C++11 起函数局部 static 的初始化受到并发保护，但实例的成员函数并不会自动线程安全。本例 log 使用互斥量。构造失败后后续调用可重试；构造时递归进入同一个静态初始化是未定义行为。动态库边界可能出现多份单例，退出阶段也要防止其他静态析构函数访问已销毁对象。
+原有角色图参考 Jason S. McDonald 的 2007 年两页 GoF 图解卡（00designpatternscard.pdf）。SVG 与可编辑 PlantUML 源码保存在相邻 assert 目录；两份文档复用同一组资源。本版重新选择业务案例，角色图用于说明结构，不表示每个可选角色和拥有关系都必须照搬。
 
-#### 原笔记的基础案例与延伸（审核后保留）
-
-> 本节保留饿汉式、懒汉式、加锁式和 Meyers 单例的原有推导。裸指针版本仅用于理解演变，存在未释放资源的历史写法；不得作为生产推荐。双重检查锁的错误版本专门标记为反例。
-
-
----
-
-##### 为什么要把构造函数私有化
-
-如果构造函数是 `public`，那外部就可以这样写：
-
-```cpp
-Singleton a;
-Singleton b;
-```
-
-这样就创建出多个对象了，违背了“全局只能有一个实例”的要求。
-
-所以单例模式通常会：
-
-- **把构造函数私有化**：外部不能直接创建对象
-- **把拷贝构造和赋值也禁用**：避免复制出第二个对象
-- **提供一个静态函数 `getInstance()`**：外部只能通过它拿到唯一对象
-
-这就是“限制创建入口”的核心思想。
-
----
-
-##### 单例模式最基本写法
-
-```cpp
-#include <iostream>
-using namespace std;
-
-class Singleton {
-private:
-    // 1) 构造函数私有化：外部不能写 Singleton s;
-    Singleton() {
-        cout << "Singleton constructor called\n";
-    }
-
-    // 2) 禁止拷贝构造：防止 Singleton s2 = s1;
-    Singleton(const Singleton&) = delete;
-
-    // 3) 禁止赋值：防止 s2 = s1;
-    Singleton& operator=(const Singleton&) = delete;
-
-    // 4) 唯一实例的静态指针
-    static Singleton* instance;
-
-public:
-    // 5) 提供全局访问点
-    static Singleton* getInstance() {
-        if (instance == nullptr) {
-            instance = new Singleton();
-        }
-        return instance;
-    }
-
-    void doSomething() {
-        cout << "Singleton is working\n";
-    }
-};
-
-// 静态成员类外初始化
-Singleton* Singleton::instance = nullptr;
-
-int main() {
-    // 外部不能这样写：Singleton s;  因为构造函数是 private
-
-    Singleton* s1 = Singleton::getInstance();
-    Singleton* s2 = Singleton::getInstance();
-
-    s1->doSomething();
-    s2->doSomething();
-
-    // 地址相同，说明拿到的是同一个对象
-    cout << s1 << endl;
-    cout << s2 << endl;
-
-    return 0;
-}
-```
-
----
-
-##### “推荐写法”到底怎么使用
-
-很多人看到“构造函数私有化，外部不能创建对象”，但不知道实际怎么用。
-
-###### 外部不能这样用
-
-```text
-Singleton s;          // 错误：构造函数 private
-Singleton s2(s);      // 错误：拷贝构造 deleted
-Singleton s3 = s;     // 错误：拷贝构造 deleted
-```
-
-###### 只能这样用
-
-```cpp
-Singleton* s = Singleton::getInstance();
-s->doSomething();
-```
-
-也就是说：
-
-- 你不是“自己 new 一个对象”
-- 你不是“自己定义一个对象”
-- 你是“向类要那个唯一对象”
-
-这就是单例模式的使用方式。
-
-它像一个“全局唯一柜台”：
-
-- 柜台不让你自己开分店
-- 你只能去官方窗口办理业务
-
----
-
-##### 单例模式的几种常见写法
-
-单例模式最常见的面试点就在这里。
-
-###### A. 饿汉式（Eager Singleton）
-
-###### 思想
-
-具有静态存储期的对象在首次需要之前或启动阶段完成初始化（具体时机受 C++ 动态初始化规则约束）。  
-也就是说：不等你第一次调用 `getInstance()`，对象就已经存在了。
-
-###### 代码
-
-```cpp
-#include <iostream>
-using namespace std;
-
-class EagerSingleton {
-private:
-    EagerSingleton() {
-        cout << "EagerSingleton constructor\n";
-    }
-
-    EagerSingleton(const EagerSingleton&) = delete;
-    EagerSingleton& operator=(const EagerSingleton&) = delete;
-
-    // 程序开始时就创建好对象
-    static EagerSingleton instance;
-
-public:
-    static EagerSingleton& getInstance() {
-        return instance;
-    }
-
-    void work() {
-        cout << "Eager singleton working\n";
-    }
-};
-
-// 非局部静态对象；注意跨翻译单元初始化顺序与允许的延迟初始化
-EagerSingleton EagerSingleton::instance;
-
-int main() {
-    EagerSingleton& s = EagerSingleton::getInstance();
-    s.work();
-    return 0;
-}
-```
-
-###### 优点
-
-- 实现简单
-- 天然避免“第一次创建时的竞争问题”
-- 初始化安排与并发业务访问是两回事；共享成员的读写仍须同步
-
-###### 缺点
-
-- 即使程序根本不用这个对象，它也会提前创建
-- 可能造成启动期开销
-- 如果这个对象依赖其他静态对象，可能遇到 **静态初始化顺序问题**
-
-###### 什么时候适合
-
-- 单例对象很轻量
-- 程序启动后一定会用到
-- 不在意提前构造
-
----
-
-###### B. 懒汉式（Lazy Singleton）
-
-###### 思想
-
-**第一次真正需要时再创建对象。**  
-这叫“延迟初始化”。
-
-###### 非线程安全版本
-
-```cpp
-#include <iostream>
-using namespace std;
-
-class LazySingleton {
-private:
-    LazySingleton() {
-        cout << "LazySingleton constructor\n";
-    }
-
-    LazySingleton(const LazySingleton&) = delete;
-    LazySingleton& operator=(const LazySingleton&) = delete;
-
-    static LazySingleton* instance;
-
-public:
-    static LazySingleton* getInstance() {
-        // 第一次调用时才创建
-        if (instance == nullptr) {
-            instance = new LazySingleton();
-        }
-        return instance;
-    }
-
-    void work() {
-        cout << "Lazy singleton working\n";
-    }
-};
-
-LazySingleton* LazySingleton::instance = nullptr;
-```
-
-###### 优点
-
-- 用到时才创建
-- 节省不必要的初始化开销
-
-###### 缺点
-
-- **多线程下不安全**
-
----
-
-##### 为什么懒汉式会有线程安全问题
-
-假设有两个线程同时第一次调用 `getInstance()`：
-
-```cpp
-if (instance == nullptr) {
-    instance = new LazySingleton();
-}
-```
-
-可能发生：
-
-- 线程 A 判断 `instance == nullptr`，成立
-- 线程 B 也判断 `instance == nullptr`，也成立
-- A 创建一个对象
-- B 又创建一个对象
-
-结果：创建了两个实例。  
-这就违反了单例模式的要求。
-
-所以说：
-
-> 懒汉式如果不加同步控制，在多线程环境下通常是不安全的。
-
----
-
-##### 线程安全的懒汉式：加锁版本
-
-```cpp
-#include <iostream>
-#include <mutex>
-using namespace std;
-
-class ThreadSafeSingleton {
-private:
-    ThreadSafeSingleton() {
-        cout << "ThreadSafeSingleton constructor\n";
-    }
-
-    ThreadSafeSingleton(const ThreadSafeSingleton&) = delete;
-    ThreadSafeSingleton& operator=(const ThreadSafeSingleton&) = delete;
-
-    static ThreadSafeSingleton* instance;
-    static mutex mtx;  // 用于保护第一次创建过程
-
-public:
-    static ThreadSafeSingleton* getInstance() {
-        lock_guard<mutex> lock(mtx);  // 自动加锁/解锁
-
-        if (instance == nullptr) {
-            instance = new ThreadSafeSingleton();
-        }
-        return instance;
-    }
-
-    void work() {
-        cout << "Thread-safe singleton working\n";
-    }
-};
-
-ThreadSafeSingleton* ThreadSafeSingleton::instance = nullptr;
-mutex ThreadSafeSingleton::mtx;
-```
-
-###### 为什么这样是线程安全的
-
-因为同一时刻只有一个线程能进入加锁区域：
-
-- 第一个线程进来，发现为空，于是创建对象
-- 第二个线程只能等第一个线程结束后再进来
-- 第二个线程进来时，发现对象已经存在，不会再创建
-
-###### 缺点
-
-- 每次调用 `getInstance()` 都要加锁
-- 即使对象已经创建好了，后续访问还会有锁开销
-
----
-
-##### 双重检查锁（Double-Checked Locking）
-
-它想优化“每次都加锁”的问题。
-
-```text
-#include <iostream>
-#include <mutex>
-using namespace std;
-
-class DCLSingleton {
-private:
-    DCLSingleton() {
-        cout << "DCLSingleton constructor\n";
-    }
-
-    DCLSingleton(const DCLSingleton&) = delete;
-    DCLSingleton& operator=(const DCLSingleton&) = delete;
-
-    static DCLSingleton* instance;
-    static mutex mtx;
-
-public:
-    static DCLSingleton* getInstance() {
-        // 第一次检查：大部分时候对象已存在，可直接返回
-        if (instance == nullptr) {
-            lock_guard<mutex> lock(mtx);
-
-            // 第二次检查：防止多个线程排队进入后重复创建
-            if (instance == nullptr) {
-                instance = new DCLSingleton();
-            }
-        }
-        return instance;
-    }
-};
-
-DCLSingleton* DCLSingleton::instance = nullptr;
-mutex DCLSingleton::mtx;
-```
-
-###### 说明
-
-**上面的普通指针版本在 C++17 中仍然错误，不只是旧内存模型的问题。** 锁外读取 instance 与锁内写入 instance 没有同步，构成数据竞争，行为未定义；volatile 不能修复。正确实现需要原子指针及 acquire/release 发布语义，并另外管理生命周期；通常直接使用局部 static 或 std::call_once。
-
-面试时你可以这样说：
-
-> 双重检查锁是为了减少每次访问都加锁的开销，但实现细节容易出错。现代 C++ 更推荐使用函数内局部静态对象实现单例。
-
----
-
-##### 现代 C++ 推荐写法：Meyers Singleton
-
-这是今天最推荐掌握的写法。
-
-```cpp
-#include <iostream>
-using namespace std;
-
-class Singleton {
-private:
-    Singleton() {
-        cout << "Singleton constructor\n";
-    }
-
-    Singleton(const Singleton&) = delete;
-    Singleton& operator=(const Singleton&) = delete;
-
-public:
-    static Singleton& getInstance() {
-        // C++11 起，函数内局部静态变量的初始化是线程安全的
-        static Singleton instance;
-        return instance;
-    }
-
-    void doSomething() {
-        cout << "Doing something...\n";
-    }
-};
-
-int main() {
-    // 注意这里拿到的是引用
-    Singleton& s1 = Singleton::getInstance();
-    Singleton& s2 = Singleton::getInstance();
-
-    s1.doSomething();
-
-    // 取地址后可看到是同一个对象
-    cout << &s1 << endl;
-    cout << &s2 << endl;
-
-    return 0;
-}
-```
-
-###### 为什么推荐它
-
-###### 1）懒加载
-
-只有第一次调用 `getInstance()` 才会创建对象。
-
-###### 2）线程安全
-
-从 **C++11** 开始，标准保证：
-
-> 函数内部局部静态变量的初始化过程是线程安全的。
-
-这意味着多个线程第一次同时调用时，不会构造出多个对象。
-
-###### 3）不需要自己 `new`
-
-避免了手动内存管理问题。
-
-###### 4）生命周期自动管理
-
-正常终止时会析构已完成初始化的局部静态对象；仍需考虑其他静态对象的析构顺序。
-
----
-
-##### 单例模式的完整推荐版
-
-```cpp
-#include <string>
-#include <iostream>
-using namespace std;
-
-class Logger {
-private:
-    // 构造函数私有化，防止外部随意创建对象
-    Logger() {
-        cout << "Logger created\n";
-    }
-
-    // 禁止拷贝，避免复制出第二个对象
-    Logger(const Logger&) = delete;
-
-    // 禁止赋值
-    Logger& operator=(const Logger&) = delete;
-
-public:
-    // 提供唯一访问入口
-    static Logger& getInstance() {
-        // 局部静态对象：懒加载 + C++11 线程安全
-        static Logger instance;
-        return instance;
-    }
-
-    void log(const string& msg) {
-        cout << "[LOG] " << msg << endl;
-    }
-};
-
-int main() {
-    // 正确使用方式：通过 getInstance() 获取唯一对象
-    Logger& logger = Logger::getInstance();
-
-    logger.log("Program started");
-    logger.log("Loading config...");
-
-    // 再拿一次，仍然是同一个对象
-    Logger& logger2 = Logger::getInstance();
-    logger2.log("Still the same logger");
-
-    // 比较地址
-    cout << &logger << endl;
-    cout << &logger2 << endl;
-
-    return 0;
-}
-```
-
----
-
-##### 单例模式适用场景
-
-满足唯一性约束时可考虑：
-
-- 日志系统
-- 配置系统
-- 线程池管理器
-- 缓存管理器
-- 资源注册中心
-
-不适合：
-
-- 业务对象到处都做成单例
-- 需要多个独立实例的场景
-- 测试中需要灵活替换对象的场景
-
----
-
-##### 单例模式优缺点
-
-###### 优点
-
-- 保证全局唯一实例
-- 避免重复创建高代价对象
-- 便于提供统一访问入口
-
-###### 缺点
-
-- 全局状态会增加耦合
-- 单元测试不友好
-- 生命周期难控制时可能产生隐患
-- 滥用后会让代码像“到处可访问的全局变量”
-
----
-
-##### 面试回答模板
-
-###### 什么是单例模式
-
-单例模式是一种创建型模式，它保证某个类在整个程序运行期间只有一个实例，并提供一个全局访问点。典型做法是把构造函数私有化，禁止拷贝和赋值，然后通过静态成员函数返回唯一实例。
-
-###### 为什么构造函数要私有化
-
-因为如果构造函数是公有的，外部就可以随意创建多个对象，这就违背了单例“唯一实例”的要求。私有化后，类外只能通过 `getInstance()` 获取对象。
-
-###### 单例有哪些写法
-
-常见有饿汉式、懒汉式、加锁懒汉式、双重检查锁、Meyers Singleton。现代 C++ 最推荐的是函数内局部静态对象，因为它既支持懒加载，又能利用 C++11 保证初始化线程安全。
-
-#### 一句话记忆
-
-> 限制一个类只有一个实例，并提供全局访问入口。
-
-## 跨模式对照与学习建议（原笔记整合）
-
-### 1. 工厂方法 vs 抽象工厂
-
-#### 工厂方法
-
-- 关注“派生类决定实例化类型”
-- 例如：创建一个按钮
-
-#### 抽象工厂
-
-- 关注“创建一组相关产品”
-- 例如：一整套 Windows 风格控件
-
----
-
-### 2. 装饰器 vs 代理
-
-#### 装饰器
-
-- 重点在于“增强功能”
-
-#### 代理
-
-- 重点在于“控制访问”
-
----
-
-### 3. 策略模式 vs 状态模式
-
-#### 策略模式
-
-- 外部主动选择算法
-- 算法之间通常平级可替换
-
-#### 状态模式
-
-- 根据对象状态响应事件并遵循转换规则，可以由内部条件或外部事件触发
-- 重点是状态驱动行为变化
-
----
-
-### 4. 适配器 vs 外观
-
-#### 适配器
-
-- 解决接口不兼容
-
-#### 外观
-
-- 解决子系统太复杂，提供统一入口
-
----
-
-### 现代 C++ 的实现建议
-
-### 1. 优先掌握这些高频模式
-
-面试和实战最常见的通常是：
-
-- 单例模式
-- 工厂方法模式
-- 抽象工厂模式
-- 建造者模式
-- 适配器模式
-- 装饰器模式
-- 代理模式
-- 观察者模式
-- 策略模式
-- 状态模式
-
-### 2. 写 C++ 代码时尽量结合现代特性
-
-推荐：
-
-- 用 `unique_ptr` 代替裸指针管理所有权
-- 用 `shared_ptr` 表示共享拥有
-- 用 RAII 管资源
-- 用 `= delete` 禁止拷贝
-- 用 `override` 明确重写虚函数
-- 用 `default` 简化析构或默认构造
-
-### 3. 不要把模式和“继承”绑定死
-
-很多模式今天也可以用：
-
-- 模板
-- lambda
-- `std::function`
-- 组合
-- 泛型编程
-
-实现得更简洁。
-
----
-
-### 面试复习版：一句话记忆
-
-- **责任链**：请求沿链传递直到被处理
-- **命令**：把请求封装成对象
-- **解释器**：解释执行某种语言规则
-- **迭代器**：顺序访问容器元素
-- **中介者**：对象不直接互相联系，由中介协调
-- **备忘录**：保存并恢复历史状态
-- **观察者**：状态变化时通知订阅者
-- **状态**：对象在不同状态下行为不同
-- **策略**：封装一组可替换算法
-- **模板方法**：父类定流程，子类定细节
-- **访问者**：不改元素类，新增操作
-- **适配器**：把不兼容接口接起来
-- **桥接**：抽象和实现分离，独立变化
-- **组合**：统一处理单个对象和对象组合
-- **装饰器**：不改原类，动态加功能
-- **外观**：给复杂系统提供统一简单入口
-- **享元**：共享相同内部状态，节省内存
-- **代理**：通过代理控制访问真实对象
-- **抽象工厂**：创建一整套相关对象
-- **建造者**：复杂对象分步骤构建
-- **工厂方法**：由派生类重写产品创建步骤
-- **原型**：通过复制已有对象创建新对象
-- **单例**：一个类全局只有一个对象
-
----
-
-### 学习路线与进一步理解
-
-学习设计模式时，建议按这个顺序来：
-
-1. 先学 **单例、工厂、策略、观察者、状态、适配器、装饰器**  
-2. 每学一个模式都问自己：
-   - 它解决什么问题？
-   - 不用它会怎样？
-   - 它的代价是什么？
-3. 不要死背 UML 图，重点理解 **设计动机**  
-4. 多写小例子，尤其要练习：
-   - 怎么调用
-   - 为什么这么调用
-   - 客户端和具体类是如何解耦的
-
-继续深入时，可沿下列方向把本教材中的结构推广到具体项目：
-
-- 每个模式的 UML 类图
-- 每个模式的真实工程案例
-- 每个模式的 LeetCode / 项目类比
-- 设计模式与 SOLID 原则的关系
-- 现代 C++ 风格重写版
-
-
-## SOLID 与模式的关系
-
-单一职责把不同变化原因隔离：例如文档存储与命令历史分开。开闭原则鼓励在已有抽象扩展点增加实现，但新增模式类也有成本。里氏替换要求实现遵守接口契约，例如编码策略都必须返回同样含义的编码结果，不能任意改变错误约定。接口隔离避免让所有节点实现无意义的方法，Composite 安全式接口就是一个取舍。依赖倒置让业务依赖协议，而不是具体设备；Factory Method、Abstract Factory、Bridge 都可以服务这个目标。
-
-这些原则不能用来证明某个类层次一定正确。先观察变化频率和维护成本，再决定抽象边界。一个函数、值类型或 lambda 就能表达清楚的场景，不需要建立完整的 GoF 类图。
-
-## 本轮审核记录与参考依据 {#audit-record}
-
-|原笔记问题|处理方式|
-|---|---|
-|23 个名称齐全，但多章只有定义|按统一顺序保留既有基础内容，并为每章增加动机、现实案例、UML、独立 main、调用追踪与边界|
-|没有 UML 或图片链接|新增 23 张统一风格角色图，复用到两份文档；源文件同时保留|
-|创建型优先且与 PDF 图解顺序不同|改为 Behavioral → Structural → Creational，两页按分栏顺序记录|
-|普通指针双重检查锁被弱化为“容易出坑”|明确 C++17 数据竞争与未定义行为，标为不可运行反例，推荐局部 static / call_once|
-|饿汉式使用“类加载”术语、初始化线程安全与操作安全混淆|改为 C++ 静态初始化术语，区分对象初始化与成员并发访问|
-|多个片段没有 main，string/move 依赖传递包含|新增独立完整示例；旧片段补直接头文件，并区分编译片段与错误演示|
-|观察者裸指针没有退订与存活规则|补 detach、weak_ptr、快照通知，说明原基础版限制|
-|工厂方法与抽象工厂仅按产品数量区分|补继承创建步骤与产品族两个变化维度，并展示 Creator 公共操作|
-|Builder 只示范链式 setter|保留 ComputerBuilder，同时补 Director 与不同表示的 GoF 结构|
-|原型复制成本、资源拷贝语义未充分说明|补切片、多态 clone、值拷贝/共享/不可复制资源边界|
-|State、Visitor 等缺少机制说明|补安全转换、双分派、封闭类型扩展代价等|
-
-PDF 自身也有需要修正的简化：Composite 子节点类型应是 Component；Interpreter 的求值结果与 Iterator 的工厂/游标结果不应一律标为 Context；Abstract Factory 的产品 A/B 在图中需要分别表达；Director 并不总是拥有 Builder。其余关系保留结构意图，并在具体代码旁解释所有权差异。
-
-主要来源为用户提供的两页图解卡。进一步查阅 [GoF 原著的出版方页面](https://www.informit.com/store/design-patterns-elements-of-reusable-object-oriented-software-9780201633610)，对照模式的动机、结构、参与者与后果。C++ 并发语义核对了标准工作草案 [stmt.dcl](https://eel.is/c++draft/stmt.dcl) 的局部静态初始化规则及 [intro.races](https://eel.is/c++draft/intro.races) 的数据竞争规则。链接指向当前工作草案，文中只使用 C++17 已具备的规则，并非宣称草案等于 C++17 的发布文本。
-
-## 验证记录
-
-以下为此前整稿版本的历史验证记录，不作为三章重写后已经重新执行全部检查的声明。
-
-- 两份文档的 23 个模式标题、英文锚点及排列顺序完全对应；行为型 11、结构型 7、创建型 5。
-- 23 份 PlantUML 源码成功渲染为 23 张 SVG；逐张查看渲染结果，并修正箭头附近的标注布局。两份页面各引用同一组 23 张图。
-- 23 个新增完整程序使用 MinGW GCC 15.2.0，以 `g++ -std=c++17 -Wall -Wextra -Wpedantic -Werror` 编译并运行成功，输出与各章追踪一致。原稿保留的 19 个带头文件程序/类定义片段另以 `-c` 检查通过；5 个纯用法片段与标记为 text 的错误反例不作为独立程序编译。
-- 新页面的文件链接、跨页片段、生成 HTML 锚点和图片资源均核对；仅修改相关 Cpp 导航。
-- `mkdocs build` 正常完成。`mkdocs build --strict` 被本次范围之外的 `notes/Cpp/UML/UML.md` 指向缺失速查页面及图片资源的警告阻止；该文件不在本次修改范围，未顺带修改。
-- 编译与示例运行证明了当前演示程序可执行，不代表已验证多线程、网络故障、所有异常路径或生产性能。各章已明确示例的简化与边界。
-- 未执行 Git commit、pull 或 push。
+模式的动机、结构与取舍可进一步对照 [GoF 原著出版方介绍](https://www.informit.com/store/design-patterns-elements-of-reusable-object-oriented-software-9780201633610)。文中的程序以 C++17 为准；局部静态初始化与数据竞争规则可分别查阅标准工作草案 [stmt.dcl](https://eel.is/c++draft/stmt.dcl) 与 [intro.races](https://eel.is/c++draft/intro.races)，当前草案并非 C++17 的正式发布文本。

@@ -1,456 +1,801 @@
-# Design Patterns Cheatsheet / 设计模式速查手册
+# C++ 设计模式速查：按问题选方案
 
 [打开详细教材](Design-Patterns.md)
 
-## 初学者先从问题找入口 {#beginner-entry}
+## 先定位问题，再看卡片 {#beginner-entry}
 
-先读“遇到的问题”和小案例；能够说清楚谁调用谁之后，再展开 UML 复习。这三张卡片与详解的入门章节使用相同案例。
+每张卡先给出问题信号和具体案例，再概括改造动作与代价。第一次接触时，点击“完整推导与注释代码”；已有印象时，直接查看卡片或展开 UML。模式编号仅用于检索，不是学习顺序。
 
-| 你现在遇到的问题 | 先看哪张卡 | 案例里的变化 |
-| --- | --- | --- |
-| 同一任务有几种方法，希望能替换 | [策略](#strategy) | 发送步骤不变，CSV 换成 JSON |
-| 旧组件有用，但接口不符合业务要求 | [适配器](#adapter) | 华氏驱动接入摄氏温度接口 |
-| 新数据需要通知多个可增减的模块 | [观察者](#observer) | 显示、报警分别订阅温度 |
+## 按问题查找模式
 
-建议先按“策略 → 适配器 → 观察者”阅读三篇详解，再用卡片回忆问题和解法。其余模式卡片暂沿用原有结构；下面的分类索引方便查找，不代表必须遵循的学习顺序。
+| 模式 | 你遇到的问题 |
+| --- | --- |
+| [Chain of Responsibility / 责任链模式](#chain-of-responsibility) | 请求可以由多个对象处理，但入口不想判断最终交给谁。 |
+| [Command / 命令模式](#command) | 一次操作需要被保存、排队、记录或撤销。 |
+| [Interpreter / 解释器模式](#interpreter) | 需要保存和计算由少量语法规则组合的小型表达式。 |
+| [Iterator / 迭代器模式](#iterator) | 希望隐藏集合存储，并让不同遍历各自保存进度。 |
+| [Mediator / 中介者模式](#mediator) | 多个对象彼此协调，规则散落在各对象中。 |
+| [Memento / 备忘录模式](#memento) | 希望保存并恢复内部状态，又不把内部字段交给外部管理。 |
+| [Observer / 观察者模式](#observer) | 一个事件需要通知多个可增减的接收者。 |
+| [State / 状态模式](#state) | 同一对象的相同操作，随其内部状态产生不同结果。 |
+| [Strategy / 策略模式](#strategy) | 同一任务有不同算法，需要独立替换。 |
+| [Template Method / 模板方法模式](#template-method) | 多个实现遵循同一流程，只在若干步骤上不同。 |
+| [Visitor / 访问者模式](#visitor) | 类型种类稳定，但需要经常为这些类型增加不同操作。 |
+| [Adapter / 适配器模式](#adapter) | 已有组件有用，但调用接口不兼容。 |
+| [Bridge / 桥接模式](#bridge) | 两个维度都在扩展，继承类正在按组合数量膨胀。 |
+| [Composite / 组合模式](#composite) | 对象存在部分与整体的树形关系，希望统一调用。 |
+| [Decorator / 装饰器模式](#decorator) | 希望给单个对象按需叠加功能，避免枚举所有子类组合。 |
+| [Facade / 外观模式](#facade) | 完成一项常见任务需要懂太多子系统接口和顺序。 |
+| [Flyweight / 享元模式](#flyweight) | 大量小对象含有重复、可只读共享的数据。 |
+| [Proxy / 代理模式](#proxy) | 希望控制某对象何时、以何种方式被访问。 |
+| [Abstract Factory / 抽象工厂模式](#abstract-factory) | 多种相关产品需要作为兼容的一整套切换。 |
+| [Builder / 建造者模式](#builder) | 复杂对象需要分步构建，且有多种表示或配置。 |
+| [Factory Method / 工厂方法模式](#factory-method) | 公共流程要复用，但其中的产品创建应由扩展者定制。 |
+| [Prototype / 原型模式](#prototype) | 希望复制已有配置，并在不知道具体派生类型时保留该类型。 |
+| [Singleton / 单例模式](#singleton) | 业务明确要求受控范围内的唯一实例，且需统一访问入口。 |
 
-## 总览与统一顺序
-
-主要参考：用户提供的 `00designpatternscard.pdf`，Jason S. McDonald，2007，两页 GoF 图解卡。
-
-**阅读顺序约定**：PDF 是两栏排版，本文按“每栏从上到下，先左栏再右栏”阅读图解，跳过第一页左上角的字母索引。第一页先读左栏 Chain of Responsibility 至 Mediator，再读右栏 Memento 至 Visitor。第二页先读 Structural 左栏 Adapter 至 Flyweight，再接右上角 Proxy；随后读右栏 Creational 的 Abstract Factory 至 Singleton。这里没有采用 PDF 左上角索引的字母排序。
-
-两份文档共享下表的 23 项顺序与英文锚点。模式名、分类和基础角色来自 PDF；案例、C++17 实现、工程边界、对比及原稿纠错属于额外补充。图形重绘保留 PDF 的角色结构；对原图不准确的签名和关系作明确修正，而不照搬错误。
-
-|分类|关注问题|数量|范围|
-|---|---|---:|---|
-|Behavioral / 行为型|职责与协作如何分配|11|01–11|
-|Structural / 结构型|对象与类如何组织|7|12–18|
-|Creational / 创建型|对象如何创建|5|19–23|
-
-|序号|分类|标准英文名称 / 中文名称|
-|---:|---|---|
-|01|Behavioral|[Chain of Responsibility / 责任链模式](#chain-of-responsibility)|
-|02|Behavioral|[Command / 命令模式](#command)|
-|03|Behavioral|[Interpreter / 解释器模式](#interpreter)|
-|04|Behavioral|[Iterator / 迭代器模式](#iterator)|
-|05|Behavioral|[Mediator / 中介者模式](#mediator)|
-|06|Behavioral|[Memento / 备忘录模式](#memento)|
-|07|Behavioral|[Observer / 观察者模式](#observer)|
-|08|Behavioral|[State / 状态模式](#state)|
-|09|Behavioral|[Strategy / 策略模式](#strategy)|
-|10|Behavioral|[Template Method / 模板方法模式](#template-method)|
-|11|Behavioral|[Visitor / 访问者模式](#visitor)|
-|12|Structural|[Adapter / 适配器模式](#adapter)|
-|13|Structural|[Bridge / 桥接模式](#bridge)|
-|14|Structural|[Composite / 组合模式](#composite)|
-|15|Structural|[Decorator / 装饰器模式](#decorator)|
-|16|Structural|[Facade / 外观模式](#facade)|
-|17|Structural|[Flyweight / 享元模式](#flyweight)|
-|18|Structural|[Proxy / 代理模式](#proxy)|
-|19|Creational|[Abstract Factory / 抽象工厂模式](#abstract-factory)|
-|20|Creational|[Builder / 建造者模式](#builder)|
-|21|Creational|[Factory Method / 工厂方法模式](#factory-method)|
-|22|Creational|[Prototype / 原型模式](#prototype)|
-|23|Creational|[Singleton / 单例模式](#singleton)|
-## 看图约定
-
-空心三角指向父类/接口；虚线三角为接口实现，实线三角为继承。实心菱形在拥有方；实线箭头是关联，虚线箭头是依赖。所有权关系随具体实现调整，不能仅凭 shared_ptr 画组合。完整解释见[UML 阅读与 C++ 所有权](Design-Patterns.md#uml-reading)。
-
-## Behavioral / 行为型模式
+## Behavioral / 行为型
 
 ### 01. Chain of Responsibility / 责任链模式 {#chain-of-responsibility}
 
-**类别：Behavioral** · [详细讲解与完整 C++17 示例](Design-Patterns.md#chain-of-responsibility)
+**类别：Behavioral / 行为型。** [完整推导与注释代码](Design-Patterns.md#chain-of-responsibility)
 
-**核心：** 让多个处理者依次获得处理请求的机会，使发送者不必指定最终接收者。
+**遇到的问题：** 请求可以由多个对象处理，但入口不想判断最终交给谁。
 
-**场景：** 桌面工程工具按“本地缓存 → 远端仓库”查找构建产物。
+**例子：** 组长批小额、经理批中额、总监批大额报销。
 
-![Chain of Responsibility 标准角色 UML](assert/chain-of-responsibility.svg)
-
-**参与者：** Client 发起请求；Handler 定义处理入口并引用 successor；ConcreteHandler1/2 决定处理还是转发。successor 是同一种抽象角色，因此链长可变。
-
-**辨析：** Command 封装“要做什么”，责任链决定“谁来处理”。HTTP 中间件常让多个节点都执行，是责任链的工程变体；GoF 经典示例是找到处理者后停止。
-
-### 02. Command / 命令模式 {#command}
-
-**类别：Behavioral** · [详细讲解与完整 C++17 示例](Design-Patterns.md#command)
-
-**核心：** 把一次请求封装为对象，使请求可作为参数保存、排队、记录或撤销。
-
-**场景：** C++ 文本编辑器把插入操作放入历史记录，支持撤销。
-
-![Command 标准角色 UML](assert/command.svg)
-
-**参与者：** Command 定义 execute；ConcreteCommand 保存接收者和请求参数；Receiver 执行业务；Invoker 持有并触发命令；Client 创建和配置命令。
-
-**辨析：** Strategy 描述可替换的算法，Command 描述一次具体请求；Memento 保存状态快照，可以辅助 Command 撤销，但不负责触发请求。
-
-### 03. Interpreter / 解释器模式 {#interpreter}
-
-**类别：Behavioral** · [详细讲解与完整 C++17 示例](Design-Patterns.md#interpreter)
-
-**核心：** 用对象表示小型语言的语法规则，并递归解释由这些规则组成的句子。
-
-**场景：** 构建工具解释“变量 + 常量”组成的配置表达式。
-
-![Interpreter 标准角色 UML](assert/interpreter.svg)
-
-**参与者：** AbstractExpression 定义 interpret；TerminalExpression 解释叶子；NonterminalExpression 组合子表达式；Context 提供外部环境；Client 创建并求值表达式树。
-
-**辨析：** Composite 解释树的结构，Interpreter 为这棵树赋予文法与求值语义。Visitor 可以把求值、打印等操作从 AST 节点中分离。解析文本和解释 AST 是不同阶段。
-
-### 04. Iterator / 迭代器模式 {#iterator}
-
-**类别：Behavioral** · [详细讲解与完整 C++17 示例](Design-Patterns.md#iterator)
-
-**核心：** 在不暴露聚合对象内部表示的前提下，提供顺序访问元素的方法。
-
-**场景：** 遥测样本仓库对客户端提供只读遍历，而隐藏存储容器。
-
-![Iterator 标准角色 UML](assert/iterator.svg)
-
-**参与者：** Aggregate 创建 Iterator；ConcreteAggregate 提供具体元素；Iterator 定义遍历协议；ConcreteIterator 保存位置和聚合对象引用；Client 驱动遍历。
-
-**辨析：** Visitor 关注对不同类型元素执行操作，Iterator 关注取出元素；两者可以一起使用。范围 for 是语法，容器满足迭代器协议才是其背后的设计。
-
-### 05. Mediator / 中介者模式 {#mediator}
-
-**类别：Behavioral** · [详细讲解与完整 C++17 示例](Design-Patterns.md#mediator)
-
-**核心：** 把多个对象的交互规则集中到中介对象，使同事对象不必彼此直接引用。
-
-**场景：** 配置对话框中，复选框控制应用按钮是否可用。
-
-![Mediator 标准角色 UML](assert/mediator.svg)
-
-**参与者：** Mediator 定义通知入口；ConcreteMediator 集中协调规则；Colleague 引用中介者；ConcreteColleague 报告事件并接受更新。
-
-**辨析：** Observer 传播状态变化，Mediator 决定对象之间如何协作。Facade 通常向外提供子系统入口，而同事主动向中介者报告事件。
-
-### 06. Memento / 备忘录模式 {#memento}
-
-**类别：Behavioral** · [详细讲解与完整 C++17 示例](Design-Patterns.md#memento)
-
-**核心：** 在保持封装的前提下保存对象的内部状态，使它以后可以恢复到该状态。
-
-**场景：** 编辑器保存一次文本状态，并在修改后恢复。
-
-![Memento 标准角色 UML](assert/memento.svg)
-
-**参与者：** Originator 知道状态语义、创建和恢复快照；Memento 封装状态；Caretaker 管快照的保存期限与历史顺序，不修改快照内容。
-
-**辨析：** Prototype 创建一个新对象，Memento 恢复已有对象。Command 记录行为，Memento 记录状态；状态快照不等于数据库持久化或事务回滚。
-
-### 07. Observer / 观察者模式 {#observer}
-
-**类别：Behavioral / 行为型。** [从固定调用到订阅通知的逐步讲解](Design-Patterns.md#observer)
-
-**遇到的问题：** 一个对象产生新数据后，多个模块需要响应，而且这些模块可能增加或退出。
-
-**先想一个例子：** 温度变成 30°C，显示模块更新数字，报警模块判断是否高温。
-
-**怎样改造：** 规定共同的 update 入口，Sensor 保存订阅名单；用 attach 注册、detach 退订，温度更新后遍历名单调用 update。
+**怎样改造：** 审批者尝试自己处理，超权限时交给后继；客户端只提交给链首。
 
 ```text
-attach 注册 → set(30) → 更新温度 → 通知 Display 和 Alarm
-                                      各自决定如何响应
+提交 → 组长尝试 → 经理尝试 → 总监尝试 → 仍失败则报告无人处理
 ```
 
-**新增需求时改哪里：** 记录模块实现 Observer，再注册到 Sensor；Sensor 不必认识记录模块的具体类型。只继承接口不会自动订阅。
+**先别急着用：** 明确停止条件和无人处理的结果；固定的少量分支可能更清楚。
 
-**先别急着用：** 固定的一次调用未必需要订阅机制；订阅者销毁、退订、通知顺序和回调异常都需要约定。简单版本须保证对象存活，进阶版本用 weak_ptr 和快照处理部分生命周期问题。
-
-**容易混淆：** 观察者负责广播数据，各个接收者自行响应；中介者更侧重协调多个对象的业务规则。通知不等于异步或多线程，也不保证可靠消息投递。
+**区分：** 责任链选择处理者；命令封装一次请求。
 
 <details markdown="1">
 <summary>复习：标准角色与 UML</summary>
 
-Sensor 是主题（Subject），Observer 是通知接口，Display/Alarm 是具体观察者。详解的入门版本将主题的接口和实现合在 Sensor 中。
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Approver | Handler | 统一入口并保存后继 |
+| LimitApprover 的三个实例 | ConcreteHandler | 各自检查权限 |
+| main | Client | 组装链并提交金额 |
+
+![Chain of Responsibility 标准角色 UML](assert/chain-of-responsibility.svg)
+
+图中的 successor 对应 next_。图画出不同具体处理者类型，本例用同一个可配置类的三个实例表达不同权限，链的机制相同。
+
+</details>
+
+### 02. Command / 命令模式 {#command}
+
+**类别：Behavioral / 行为型。** [完整推导与注释代码](Design-Patterns.md#command)
+
+**遇到的问题：** 一次操作需要被保存、排队、记录或撤销。
+
+**例子：** 遥控器保存开灯命令，撤销时恢复灯原来的状态。
+
+**怎样改造：** 命令保存设备和操作信息，遥控器按统一 execute/undo 接口工作。
+
+```text
+按键 → 执行命令 → 操作设备并记入历史 → 撤销最近命令
+```
+
+**先别急着用：** 撤销必须另外设计；不是每种外部操作都可逆。
+
+**区分：** 命令保存行为，备忘录保存状态，策略选择算法。
+
+<details markdown="1">
+<summary>复习：标准角色与 UML</summary>
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Remote | Invoker | 触发并保存命令 |
+| Command / SwitchOn | Command / ConcreteCommand | 统一操作接口与一次具体开灯请求 |
+| Light | Receiver | 实际控制灯状态 |
+| main | Client | 把设备和命令连接起来 |
+
+![Command 标准角色 UML](assert/command.svg)
+
+图中命令持有接收者的关系，在本例中是引用；Remote 独占历史中的命令对象，却不拥有灯。
+
+</details>
+
+### 03. Interpreter / 解释器模式 {#interpreter}
+
+**类别：Behavioral / 行为型。** [完整推导与注释代码](Design-Patterns.md#interpreter)
+
+**遇到的问题：** 需要保存和计算由少量语法规则组合的小型表达式。
+
+**例子：** 把“年龄至少 18 岁 AND 是会员”组装成可求值的条件树。
+
+**怎样改造：** 叶子判断基础条件，组合节点递归计算子条件。
+
+```text
+And.evaluate → AgeAtLeast.evaluate + IsMember.evaluate → 布尔结果
+```
+
+**先别急着用：** 固定条件直接写 if 即可；表达式树不等于已经实现字符串解析器。
+
+**区分：** 组合组织树；解释器用树表达并执行小语言。
+
+<details markdown="1">
+<summary>复习：标准角色与 UML</summary>
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Expression | AbstractExpression | 约定求值接口 |
+| AgeAtLeast / IsMember | TerminalExpression | 读取环境并判断一个条件 |
+| And | NonterminalExpression | 组合并递归解释子表达式 |
+| VisitorInfo | Context | 提供年龄和会员数据 |
+
+![Interpreter 标准角色 UML](assert/interpreter.svg)
+
+图中组合节点引用子表达式，和 And 保存左右表达式相对应。本例的终结条件内部含一个常量阈值，但不再包含可递归求值的子表达式。
+
+</details>
+
+### 04. Iterator / 迭代器模式 {#iterator}
+
+**类别：Behavioral / 行为型。** [完整推导与注释代码](Design-Patterns.md#iterator)
+
+**遇到的问题：** 希望隐藏集合存储，并让不同遍历各自保存进度。
+
+**例子：** 两个人翻同一播放列表，互不影响阅读位置。
+
+**怎样改造：** 集合创建游标，游标保存集合引用与自己的当前位置。
+
+```text
+创建游标 → 检查是否有下一项 → 读取并前进
+```
+
+**先别急着用：** 明确越界、集合生命周期及修改导致的失效；优先复用 STL。
+
+**区分：** 迭代器负责怎么遍历；访问者负责对不同元素做什么。
+
+<details markdown="1">
+<summary>复习：标准角色与 UML</summary>
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Playlist | Aggregate / ConcreteAggregate | 保存集合并创建游标 |
+| Playlist::Iterator | Iterator / ConcreteIterator | 保存独立进度并提供遍历操作 |
+| main | Client | 通过游标读取元素 |
+
+![Iterator 标准角色 UML](assert/iterator.svg)
+
+图中抽象集合与抽象迭代器在本例各合并为一个具体类型，没有强行为只有一种存储的示例增加虚基类。
+
+</details>
+
+### 05. Mediator / 中介者模式 {#mediator}
+
+**类别：Behavioral / 行为型。** [完整推导与注释代码](Design-Patterns.md#mediator)
+
+**遇到的问题：** 多个对象彼此协调，规则散落在各对象中。
+
+**例子：** 两架飞机争用一条跑道，由塔台放行和记录占用。
+
+**怎样改造：** 同事对象只联系中介者，中介者集中保存共享状态与协调规则。
+
+```text
+飞机请求 → 塔台检查跑道 → 放行或等待 → 离开后释放
+```
+
+**先别急着用：** 避免把所有业务塞进一个万能中介者；同步演示不代表并发调度已安全。
+
+**区分：** 中介者决定协作规则；观察者广播变化。
+
+<details markdown="1">
+<summary>复习：标准角色与 UML</summary>
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Tower | Mediator / ConcreteMediator | 保存共享状态并决定是否放行 |
+| Plane 的 A、B 实例 | Colleague | 经由中介者协调访问跑道 |
+
+![Mediator 标准角色 UML](assert/mediator.svg)
+
+图中同事对象与中介者的连接，对应 Plane 保存 Tower 引用；本例合并了抽象与具体中介者，并用航班名表示当前占用者，不要求塔台拥有飞机对象。
+
+</details>
+
+### 06. Memento / 备忘录模式 {#memento}
+
+**类别：Behavioral / 行为型。** [完整推导与注释代码](Design-Patterns.md#memento)
+
+**遇到的问题：** 希望保存并恢复内部状态，又不把内部字段交给外部管理。
+
+**例子：** 修改文字前存一份快照，写错后恢复原文本。
+
+**怎样改造：** 对象创建和解释快照，外部历史只保存快照。
+
+```text
+save → 保存快照 → 修改对象 → restore → 恢复同一个对象
+```
+
+**先别急着用：** 评估复制成本与快照归属；不自动回滚外部世界。
+
+**区分：** 备忘录保存状态，命令记录行为，原型创建副本。
+
+<details markdown="1">
+<summary>复习：标准角色与 UML</summary>
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Editor | Originator | 产生并恢复自身状态 |
+| Editor::Snapshot | Memento | 封装一次状态快照 |
+| main 中的 history | Caretaker | 保存快照而不解释内容 |
+
+![Memento 标准角色 UML](assert/memento.svg)
+
+图中外部管理者保存 Memento 的关系，对应 history；Editor 与嵌套 Snapshot 的访问授权保证恢复逻辑留在原对象内部。
+
+</details>
+
+### 07. Observer / 观察者模式 {#observer}
+
+**类别：Behavioral / 行为型。** [新闻订阅：完整推导与注释代码](Design-Patterns.md#observer)
+
+**遇到的问题：** 一个对象发出事件，多个可加入、可退出的对象需要分别响应。
+
+**例子：** 手机和邮箱订阅新闻社；发布第一条时两者都收到，邮箱退订后，下一条只有手机收到。
+
+```text
+subscribe(手机、邮箱) → publish(新闻) → 分别 receive
+unsubscribe(邮箱)   → 再次 publish   → 只有手机 receive
+```
+
+**怎样改造：** 接收者实现共同的 Subscriber 接口，新闻社维护名单，发布时只遍历名单，不判断具体接收者类型。
+
+**改哪里：** 新建网站订阅者并注册；publish 不增加网站专属分支。继承接口不等于已订阅。
+
+**先别急着用：** 固定的一次调用通常不需要订阅机制。简单版本须保证对象存活并按约定退订；通知默认是同步调用，不自动创建后台线程。
+
+**区分：** 广播消息、各自响应是观察者；中心统一决定多个对象如何协作，偏向中介者。进程内通知不等于可靠消息投递系统。
+
+<details markdown="1">
+<summary>复习：标准角色与 UML</summary>
+
+NewsAgency 是主题 Subject，Subscriber 是 Observer，Phone/Mailbox 是 ConcreteObserver。详解推送新闻标题，不需要接收者反向查询主题状态。
 
 ![Observer 标准角色 UML](assert/observer.svg)
-
-图中的反向读取箭头属于拉取变体；本例直接将温度传给 update，是推送变体，不需要反向引用。
 
 </details>
 
 ### 08. State / 状态模式 {#state}
 
-**类别：Behavioral** · [详细讲解与完整 C++17 示例](Design-Patterns.md#state)
+**类别：Behavioral / 行为型。** [完整推导与注释代码](Design-Patterns.md#state)
 
-**核心：** 把状态相关行为封装到状态对象中，使上下文随内部状态改变而改变行为。
+**遇到的问题：** 同一对象的相同操作，随其内部状态产生不同结果。
 
-**场景：** 播放器在停止和播放状态下对同一个 toggle 请求作不同响应。
+**例子：** 自动售货机投币前不能出货，投币后购买会出货并回到初始状态。
 
-![State 标准角色 UML](assert/state.svg)
-
-**参与者：** Context 保存当前 State 并接收请求；State 定义 handle；ConcreteState1/2 实现对应状态的行为，转换可由状态或上下文决定。
-
-**辨析：** Strategy 的替换围绕算法选择，State 的替换围绕生命周期和合法转换。状态并非必须自动变化，外部事件也能驱动；策略也可由内部策略管理器选择，区别在意图。
-
-### 09. Strategy / 策略模式 {#strategy}
-
-**类别：Behavioral / 行为型。** [从条件分支到可替换编码器的逐步讲解](Design-Patterns.md#strategy)
-
-**遇到的问题：** 同一件事有几种做法，希望换做法时不修改使用它的业务流程。
-
-**先想一个例子：** 发送温度 7，CSV 写成 `value,7`，JSON 写成 `{"value":7}`；发送步骤相同，只是编码方法不同。
-
-**怎样改造：** 从 `send()` 中提取编码工作，约定 `Encoder::encode()`，让 Csv、Json 各自实现，再把所需编码器交给发送器。
+**怎样改造：** 上下文转发操作，各状态实现响应和转换结果。
 
 ```text
-选择编码器 → Telemetry.send(7) → 当前编码器.encode(7) → 发送文本
+未投币 → 投币 → 已投币 → 购买 → 未投币
 ```
 
-**新增需求时改哪里：** 新增一个编码器类，并在组装处选择它；send 不必增加格式分支。选择策略的位置仍可能变化。
+**先别急着用：** 少量状态可直接 switch；避免在状态方法执行途中销毁该状态。
 
-**先别急着用：** 两个稳定的小分支可能已经足够；小函数可直接用 Lambda，不必为每一种做法建立类。
-
-**容易混淆：** 用户选择顺序/随机播放，是替换算法，偏向策略；播放按钮随播放/停止状态而改变行为，是状态模式关注的问题。
+**区分：** 状态描述阶段和转换，策略选择可替换算法。
 
 <details markdown="1">
 <summary>复习：标准角色与 UML</summary>
 
-Telemetry 是 Context，Encoder 是 Strategy，Csv/Json 是 ConcreteStrategy。先理解各自职责，再记角色名称。
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Machine | Context | 保存当前状态并接收请求 |
+| State | State | 约定各状态可处理的操作 |
+| NoCoin / HasCoin | ConcreteState | 实现行为并决定转换结果 |
+
+![State 标准角色 UML](assert/state.svg)
+
+图中的 Context 持有 State，对应 Machine 的 state_。本例通过返回下一状态表达转换，不让状态在回调内部直接替换并销毁自己。
+
+</details>
+
+### 09. Strategy / 策略模式 {#strategy}
+
+**类别：Behavioral / 行为型。** [商场折扣算法：完整推导与注释代码](Design-Patterns.md#strategy)
+
+**遇到的问题：** 同一任务有不同做法，希望换做法时不修改业务主流程。
+
+**例子：** 同一笔 100 元订单，可以不打折、打九折，或者满 100 减 20。收银台继续结账，只替换优惠计算规则。
+
+```text
+Checkout.total(原价) → 当前 Discount.apply(原价) → 优惠价
+// 选择九折规则得 90 元；选择满减规则得 80 元。
+```
+
+**怎样改造：** 从集中判断优惠种类的 if 中提取规则接口，各个优惠类分别实现 apply；调用者选择当前使用哪一种。
+
+**改哪里：** 新增优惠类并更新活动选择处，total 不必增加分支。不是“任何地方都不用改”。
+
+**先别急着用：** 两个稳定的小分支可以保留；小算法也可直接用 Lambda。策略一次选择一种做法，不自动解决优惠叠加规则。
+
+**区分：** 优惠算法的替换偏向策略；订单处于待支付、已支付或已取消状态，因而允许不同操作，偏向状态。
+
+<details markdown="1">
+<summary>复习：标准角色与 UML</summary>
+
+Checkout 是 Context，Discount 是 Strategy，三个优惠类是 ConcreteStrategy。详解用 unique_ptr 表达收银台拥有当前规则。
 
 ![Strategy 标准角色 UML](assert/strategy.svg)
-
-图中 Context 拥有一种策略；本章完整实现用 unique_ptr 管理它。模式本身不要求这种所有权方式。
 
 </details>
 
 ### 10. Template Method / 模板方法模式 {#template-method}
 
-**类别：Behavioral** · [详细讲解与完整 C++17 示例](Design-Patterns.md#template-method)
+**类别：Behavioral / 行为型。** [完整推导与注释代码](Design-Patterns.md#template-method)
 
-**核心：** 在基类中固定算法骨架，把其中可变步骤交给派生类实现。
+**遇到的问题：** 多个实现遵循同一流程，只在若干步骤上不同。
 
-**场景：** 数据导入流程固定为读取、解析、保存，不同文件实现各自解析。
+**例子：** 茶和咖啡共用烧水、倒杯流程，各自实现冲泡与配料。
 
-![Template Method 标准角色 UML](assert/template-method.svg)
-
-**参与者：** AbstractClass 定义 templateMethod 和 primitive operations；ConcreteClass 重写可变步骤；钩子可提供默认实现，让派生类可选地扩展。
-
-**辨析：** Strategy 替换算法对象，Template Method 重写骨架里的局部步骤。C++ template 是泛型语法，Template Method 是设计模式，两者名称相近但并非同一概念。
-
-### 11. Visitor / 访问者模式 {#visitor}
-
-**类别：Behavioral** · [详细讲解与完整 C++17 示例](Design-Patterns.md#visitor)
-
-**核心：** 把作用于稳定对象结构上的操作移到访问者中，使新增操作无需修改既有元素类。
-
-**场景：** 编译器对整数与加法 AST 节点新增打印操作。
-
-![Visitor 标准角色 UML](assert/visitor.svg)
-
-**参与者：** Element 定义 accept；ConcreteElementA/B 把自身交给正确重载；Visitor 声明 visitElementA/B；ConcreteVisitor 实现操作；Client 把元素和访问者配对。
-
-**辨析：** Iterator 解决遍历，Visitor 解决按具体类型操作；Composite 表示 AST 树结构。std::variant + std::visit 是封闭类型集合的现代替代方案，但仍需分析类型与操作哪个更稳定。
-
-## Structural / 结构型模式
-
-### 12. Adapter / 适配器模式 {#adapter}
-
-**类别：Structural / 结构型。** [从单位换算到驱动包装的逐步讲解](Design-Patterns.md#adapter)
-
-**遇到的问题：** 已有组件能完成工作，但它的函数、参数或数据约定不符合当前业务接口。
-
-**先想一个例子：** 显示程序要 `celsius()`，旧驱动只提供 `fahrenheit()`，返回 77°F。
-
-**怎样改造：** 用 ProbeAdapter 包装旧驱动，对外提供 celsius，对内调用 fahrenheit，并换算成 25°C。显示程序和旧驱动都不用因对方的接口而改写。
+**怎样改造：** 基类固定步骤顺序，通过虚函数开放必要的变化点。
 
 ```text
-显示程序 → celsius() → 适配器 → fahrenheit() → 旧驱动
-                       ↑ 77°F 换算为 25°C 后返回
+prepare → 烧水 → 具体 brew → 倒杯 → 可选配料
 ```
 
-**新增需求时改哪里：** 接入另一个不兼容驱动时增加相应包装者，业务仍使用统一的 Temperature 接口。
+**先别急着用：** 流程多变时别建立僵硬骨架；它不是 C++ template 语法。
 
-**先别急着用：** 一次简单换算可用普通函数。适配器不能创造旧组件没有的能力，也不能只改函数名而忽略单位、精度和错误约定。
-
-**容易混淆：** 华氏转摄氏是在适配接口；保留摄氏接口并加读取日志是在增加职责，偏向装饰器；把多个子系统操作合成一个入口，偏向外观。
+**区分：** 模板方法用继承替换步骤，策略用组合替换做法。
 
 <details markdown="1">
 <summary>复习：标准角色与 UML</summary>
 
-显示程序是 Client，Temperature 是 Target，LegacyProbe 是 Adaptee，ProbeAdapter 是 Adapter。本例借用驱动，要求驱动在使用期间存活。
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| HotDrink | AbstractClass | 定义流程和扩展点 |
+| prepare | Template Method | 组织固定步骤 |
+| Tea / Coffee | ConcreteClass | 实现具体步骤 |
+
+![Template Method 标准角色 UML](assert/template-method.svg)
+
+图中的 templateMethod 对应 prepare，primitive operations 对应 brew 等扩展点。调用方向是基类流程主动调用派生实现，不是派生类自行重排完整流程。
+
+</details>
+
+### 11. Visitor / 访问者模式 {#visitor}
+
+**类别：Behavioral / 行为型。** [完整推导与注释代码](Design-Patterns.md#visitor)
+
+**遇到的问题：** 类型种类稳定，但需要经常为这些类型增加不同操作。
+
+**例子：** 兽医检查猫狗，讲解员介绍猫狗；新增服务不用往动物类里塞新业务。
+
+**怎样改造：** 元素 accept 将自身交给访问者，访问者按具体元素类型重载处理。
+
+```text
+Animal.accept → Cat/Dog.accept → Visitor.visit(具体类型)
+```
+
+**先别急着用：** 新增元素类型会牵动所有访问者；先判断哪一维更常变化。
+
+**区分：** 访问者扩展操作，迭代器组织遍历。
+
+<details markdown="1">
+<summary>复习：标准角色与 UML</summary>
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Animal / Cat / Dog | Element / ConcreteElement | 保存元素类型并接待访问者 |
+| Visitor / Vet / Guide | Visitor / ConcreteVisitor | 按元素类型执行一组操作 |
+| animals | ObjectStructure | 提供待访问的元素集合 |
+
+![Visitor 标准角色 UML](assert/visitor.svg)
+
+图中 accept 与重载 visit 的往返调用，就是本例的两阶段分派。集合只负责枚举对象，不负责根据类型决定具体服务。
+
+</details>
+
+## Structural / 结构型
+
+### 12. Adapter / 适配器模式 {#adapter}
+
+**类别：Structural / 结构型。** [旧打印机接入新软件：完整推导与注释代码](Design-Patterns.md#adapter)
+
+**遇到的问题：** 已有组件能做事，但它的调用接口不符合新软件的要求。
+
+**例子：** 软件只认识 Printer 的 print(string)，旧打印机却提供 printText(const char*)。加一个转接头，不改业务和旧驱动。
+
+```cpp
+// 适配器内部的关键动作：转调旧接口并转换参数。
+printer_.printText(text.c_str());
+```
+
+**怎样改造：** LegacyPrinterAdapter 实现软件需要的 Printer 接口，内部借用旧驱动，把 print 转成 printText。
+
+**改哪里：** 接入另一个接口不兼容的设备时增加相应包装者，业务仍按 Printer 调用。
+
+**先别急着用：** 一次简单调用可直接转换。转接不创造设备缺少的能力；参数、编码、错误和生命周期都要对上。
+
+**区分：** 接口转接是适配器；接口不变、额外加水印或计数，偏向装饰器；合并排版、选纸、打印等多个入口，偏向外观。
+
+<details markdown="1">
+<summary>复习：标准角色与 UML</summary>
+
+文档程序是 Client，Printer 是 Target，LegacyPrinter 是 Adaptee，LegacyPrinterAdapter 是 Adapter。本例借用设备，设备须在适配器使用期间存活。
 
 ![Adapter 标准角色 UML](assert/adapter.svg)
 
-图中 `Adapter (Target)` 是目标接口，`ConcreteAdapter` 才是实际包装者，与本例分别对应 Temperature、ProbeAdapter。
+图中历史命名 `Adapter (Target)` 是目标接口，`ConcreteAdapter` 是实际包装者，分别对应 Printer 和 LegacyPrinterAdapter。
 
 </details>
 
 ### 13. Bridge / 桥接模式 {#bridge}
 
-**类别：Structural** · [详细讲解与完整 C++17 示例](Design-Patterns.md#bridge)
+**类别：Structural / 结构型。** [完整推导与注释代码](Design-Patterns.md#bridge)
 
-**核心：** 把抽象功能与底层实现拆成两条可独立扩展的层次，再通过组合连接。
+**遇到的问题：** 两个维度都在扩展，继承类正在按组合数量膨胀。
 
-**场景：** 不同类型的遥控器控制电视或收音机。
+**例子：** 同一种静音遥控器既控制电视，也控制收音机。
+
+**怎样改造：** 高层控制保存设备接口，控制功能和设备实现分别扩展。
+
+```text
+MuteRemote.mute → Device.setVolume(0) → Tv 或 Radio 实现
+```
+
+**先别急着用：** 先确认两个维度真的独立变化；不要为了桥接而建立两套层次。
+
+**区分：** 桥接分开两种变化，适配器连接已有不兼容接口。
+
+<details markdown="1">
+<summary>复习：标准角色与 UML</summary>
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Remote / MuteRemote | Abstraction / RefinedAbstraction | 高层控制功能 |
+| Device | Implementor | 约定底层设备能力 |
+| Tv / Radio | ConcreteImplementor | 实现具体设备操作 |
 
 ![Bridge 标准角色 UML](assert/bridge.svg)
 
-**参与者：** Abstraction 定义高层操作并持有 Implementor；ConcreteImplementorA/B 实现底层协议；RefinedAbstraction 是额外补充角色，用来展示抽象层也可以扩展。
+图中 Abstraction 引用 Implementor，对应 Remote 的 device_；这里的“抽象”指高层功能，不要求 Remote 本身必须是抽象类。
 
-**辨析：** Adapter 接合既有不兼容接口，Bridge 主动设计独立变化轴；Strategy 通常替换一个算法，Bridge 强调抽象层次与实现层次的独立扩展。仅有成员指针并不能证明使用了 Bridge。
+</details>
 
 ### 14. Composite / 组合模式 {#composite}
 
-**类别：Structural** · [详细讲解与完整 C++17 示例](Design-Patterns.md#composite)
+**类别：Structural / 结构型。** [完整推导与注释代码](Design-Patterns.md#composite)
 
-**核心：** 用树表示部分与整体，使客户端能通过统一接口处理叶子和组合节点。
+**遇到的问题：** 对象存在部分与整体的树形关系，希望统一调用。
 
-**场景：** 工程工作区把文件和目录统一为可计算大小的节点。
+**例子：** 文件和嵌套文件夹都可回答 size，文件夹递归累加。
+
+**怎样改造：** 叶子和容器实现 Component，容器保存 Component 子节点。
+
+```text
+root.size → 文件大小 + 子文件夹.size → 递归求和
+```
+
+**先别急着用：** 先区分树和共享图；不要强迫叶子实现添加子节点。
+
+**区分：** 组合组织多个孩子，装饰器通常包住一个对象。
+
+<details markdown="1">
+<summary>复习：标准角色与 UML</summary>
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Node | Component | 统一读取接口 |
+| File | Leaf | 叶子节点 |
+| Folder | Composite | 拥有子节点并组合结果 |
 
 ![Composite 标准角色 UML](assert/composite.svg)
 
-**参与者：** Component 是公共接口；Leaf 无子节点；Composite 管 children 并汇总操作。PDF add(in c: Composite) 过度限制孩子类型，本文修正为 Component，以允许叶子成为孩子。
+组合节点的子元素类型必须是 Component，本例就是 vector 中的 Node，而不是只能保存 Folder。unique_ptr 表达严格树形拥有关系。
 
-**辨析：** Decorator 一般包装一个 Component 并附加行为，Composite 聚合多个 Component 表示整体；Interpreter 为特定树节点赋予语言规则。
+</details>
 
 ### 15. Decorator / 装饰器模式 {#decorator}
 
-**类别：Structural** · [详细讲解与完整 C++17 示例](Design-Patterns.md#decorator)
+**类别：Structural / 结构型。** [完整推导与注释代码](Design-Patterns.md#decorator)
 
-**核心：** 通过包装同一接口的对象，在运行时叠加额外职责。
+**遇到的问题：** 希望给单个对象按需叠加功能，避免枚举所有子类组合。
 
-**场景：** 输出通道在基础控制台写入之外增加前缀和审计。
+**例子：** 浓缩咖啡外包一层奶，再包一层糖，最终仍按 Drink 使用。
+
+**怎样改造：** 装饰者实现相同接口并保存被装饰对象，逐层追加行为。
+
+```text
+Sugar.cost → Milk.cost → Espresso.cost → 逐层加价
+```
+
+**先别急着用：** 注意包装顺序、层数和调试成本，不是所有行为都可交换。
+
+**区分：** 装饰器加职责，代理控制访问，适配器改变接口。
+
+<details markdown="1">
+<summary>复习：标准角色与 UML</summary>
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Drink / Espresso | Component / ConcreteComponent | 统一接口与基础饮品 |
+| DrinkDecorator | Decorator | 持有另一个 Component |
+| Milk / Sugar | ConcreteDecorator | 分别叠加一种功能 |
 
 ![Decorator 标准角色 UML](assert/decorator.svg)
 
-**参与者：** Component 定义共同协议；ConcreteComponent 执行基本职责；Decorator 保存 component 并转发；ConcreteDecorator 保存 addedState 或执行 addedBehavior。
+图中 Decorator 也实现 Component，并引用另一个 Component，本例既允许包装 Espresso，也允许包装另一层配料。
 
-**辨析：** Adapter 改接口，Decorator 保持接口加职责；Proxy 的主要意图是控制访问；Composite 管多个子对象。相同的包装形状可以服务不同意图，必须结合调用行为判断。
+</details>
 
 ### 16. Facade / 外观模式 {#facade}
 
-**类别：Structural** · [详细讲解与完整 C++17 示例](Design-Patterns.md#facade)
+**类别：Structural / 结构型。** [完整推导与注释代码](Design-Patterns.md#facade)
 
-**核心：** 给一组子系统接口提供更易使用的高层入口。
+**遇到的问题：** 完成一项常见任务需要懂太多子系统接口和顺序。
 
-**场景：** 编译服务统一词法扫描、解析、生成代码的调用流程。
+**例子：** 家庭影院统一打开投影仪、音响和播放器。
+
+**怎样改造：** 用高层任务入口封装子系统协作步骤。
+
+```text
+watchMovie → 投影仪开机 → 音响开机 → 播放器播放
+```
+
+**先别急着用：** 外观不等于所有业务的万能类；失败恢复仍需另外设计。
+
+**区分：** 外观简化使用，适配器对齐接口，中介者协调内部交互。
+
+<details markdown="1">
+<summary>复习：标准角色与 UML</summary>
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| HomeTheater | Facade | 提供高层任务入口 |
+| Projector / Speakers / Player | Subsystem | 各自实现设备能力 |
+| main | Client | 调用简化入口 |
 
 ![Facade 标准角色 UML](assert/facade.svg)
 
-**参与者：** Facade 提供高层方法；SubsystemA/B 等提供底层服务；Client 调用外观。PDF 以 Complex system 矩形示意子系统群，而非一个统一父类。
+图中 Facade 依赖多个子系统，对应 watchMovie 的三次调用。本例用值成员管理生命周期，但模式不要求外观一定拥有所有设备。
 
-**辨析：** Adapter 转换不兼容协议，Facade 聚合并简化多种接口；Mediator 处理同事间交互，Facade 通常从客户端单向调度子系统。
+</details>
 
 ### 17. Flyweight / 享元模式 {#flyweight}
 
-**类别：Structural** · [详细讲解与完整 C++17 示例](Design-Patterns.md#flyweight)
+**类别：Structural / 结构型。** [完整推导与注释代码](Design-Patterns.md#flyweight)
 
-**核心：** 共享可复用的内部状态，把每次使用的外部状态留在上下文中，以减少大量细粒度对象的存储。
+**遇到的问题：** 大量小对象含有重复、可只读共享的数据。
 
-**场景：** 文本渲染器共享同一字体与字符的字形数据，坐标每次传入。
+**例子：** 一万棵树各存坐标，同树种共用模型和贴图。
+
+**怎样改造：** 工厂复用内在状态，调用时传入各实例的外部状态。
+
+```text
+按树种取共享外观 → 保存各自坐标 → draw 时传入坐标
+```
+
+**先别急着用：** 判断共享收益、缓存寿命和完整缓存键；不能共享本应独立变化的状态。
+
+**区分：** 享元共享重复部分，原型复制对象，单例限制唯一实例。
+
+<details markdown="1">
+<summary>复习：标准角色与 UML</summary>
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| TreeType | Flyweight / ConcreteFlyweight | 保存共享的树种外观 |
+| TreeTypes | FlyweightFactory | 按标识复用外观 |
+| Tree 的 x、y | Extrinsic State | 每次使用的非共享位置 |
 
 ![Flyweight 标准角色 UML](assert/flyweight.svg)
 
-**参与者：** Flyweight 定义接收外部状态的操作；ConcreteFlyweight 保存可共享内部状态；FlyweightFactory 管共享对象；UnsharedConcreteFlyweight 表示不共享的变体；Client 管上下文。
+图中工厂管理享元，客户端传入外部状态。本例不额外拆共享外观的抽象基类，也不需要未共享享元角色。
 
-**辨析：** Singleton 约束唯一实例，Flyweight 按键共享多种实例；缓存不限于状态分离，而享元的关键是 intrinsic/extrinsic 的明确划分。Prototype 通过复制创建独立对象，享元通常返回共享只读对象。
+</details>
 
 ### 18. Proxy / 代理模式 {#proxy}
 
-**类别：Structural** · [详细讲解与完整 C++17 示例](Design-Patterns.md#proxy)
+**类别：Structural / 结构型。** [完整推导与注释代码](Design-Patterns.md#proxy)
 
-**核心：** 以替身保持同一服务接口，并控制对真实对象的访问。
+**遇到的问题：** 希望控制某对象何时、以何种方式被访问。
 
-**场景：** 图像预览工具只在第一次显示时加载昂贵图像。
+**例子：** 相册先显示页面，点击图片时代理才加载大图。
+
+**怎样改造：** 代理实现相同接口，按需创建或检查真实对象，再转发调用。
+
+```text
+构造代理不加载 → 首次 show 创建真实图片 → 后续 show 复用
+```
+
+**先别急着用：** 延迟不是免除成本；首次失败、并发和释放策略仍需处理。
+
+**区分：** 代理控制访问，装饰器加功能，适配器改变协议。
+
+<details markdown="1">
+<summary>复习：标准角色与 UML</summary>
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Image | Subject | 客户端看到的统一协议 |
+| RealImage | RealSubject | 真正加载并显示 |
+| ImageProxy | Proxy | 控制真实对象的创建与访问 |
 
 ![Proxy 标准角色 UML](assert/proxy.svg)
 
-**参与者：** Subject 是客户端协议；RealSubject 执行业务；Proxy 保存真实对象引用或延迟创建能力；Client 通常只引用 Subject。
+图中 Proxy 和 RealSubject 实现同一 Subject，代理再连接真实对象，本例以 unique_ptr 表达创建后的独占管理。
 
-**辨析：** Decorator 增加功能职责，Proxy 管服务访问；Adapter 改变协议。日志包装可以是装饰器也可以是代理的一部分，必须按主要目的和契约判断。
+</details>
 
-## Creational / 创建型模式
+## Creational / 创建型
 
 ### 19. Abstract Factory / 抽象工厂模式 {#abstract-factory}
 
-**类别：Creational** · [详细讲解与完整 C++17 示例](Design-Patterns.md#abstract-factory)
+**类别：Creational / 创建型。** [完整推导与注释代码](Design-Patterns.md#abstract-factory)
 
-**核心：** 为相关产品族提供创建接口，使客户端不依赖具体产品类。
+**遇到的问题：** 多种相关产品需要作为兼容的一整套切换。
 
-**场景：** 跨平台 UI 一次选择整套 Windows 或 Mac 按钮与文本框。
+**例子：** 现代工厂配现代椅子和沙发，复古工厂配复古系列。
+
+**怎样改造：** 业务只认识工厂和抽象产品，具体工厂负责同族搭配。
+
+```text
+选择风格工厂 → createChair + createSofa → 使用配套家具
+```
+
+**先别急着用：** 新增产品种类会牵动所有工厂；接口不自动保证实现正确搭配。
+
+**区分：** 抽象工厂切换产品族，工厂方法定制创建步骤，建造者分步组装。
+
+<details markdown="1">
+<summary>复习：标准角色与 UML</summary>
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| FurnitureFactory | AbstractFactory | 定义整族产品的创建协议 |
+| ModernFactory / VintageFactory | ConcreteFactory | 创建一个风格系列 |
+| Chair / Sofa | AbstractProduct A / B | 两种产品等级 |
+| 具体家具类 | ConcreteProduct | 某风格中的某种产品 |
 
 ![Abstract Factory 标准角色 UML](assert/abstract-factory.svg)
 
-**参与者：** AbstractFactory 定义 createProductA/B；ConcreteFactory 创建一致产品族；AbstractProduct 是产品协议；ConcreteProduct 提供族内实现；Client 使用工厂与抽象产品。本文把 PDF 合并表示的产品框展开成 A/B 两个产品等级；每个具体工厂代表一个族。
+图中产品 A/B 对应椅子/沙发，具体工厂对应风格。选择一个具体工厂保证本例返回同系列，但接口本身不会阻止错误实现混搭产品。
 
-**辨析：** Factory Method 以派生类决定创建类型，Abstract Factory 以一个对象提供整族创建服务；抽象工厂的方法经常由工厂方法实现。区别不是简单计数“一件还是多件”，还要看变化维度与创建协议。
+</details>
 
 ### 20. Builder / 建造者模式 {#builder}
 
-**类别：Creational** · [详细讲解与完整 C++17 示例](Design-Patterns.md#builder)
+**类别：Creational / 创建型。** [完整推导与注释代码](Design-Patterns.md#builder)
 
-**核心：** 把复杂对象的构造过程与表示分离，使同一构造步骤可以产生不同结果。
+**遇到的问题：** 复杂对象需要分步构建，且有多种表示或配置。
 
-**场景：** 报告导出按标题与正文两步构建文本或 HTML 表示。
+**例子：** 同一周末安排流程生成穷游或度假计划。
+
+**怎样改造：** Director 排步骤，Builder 实现步骤并管理中间状态，最后交付结果。
+
+```text
+reset → 交通 → 住宿 → 活动 → 检查并交付 Trip
+```
+
+**先别急着用：** 少量字段直接构造即可；链式 setter 不自动等于 GoF 建造者。
+
+**区分：** 建造者分步做一个结果，抽象工厂创建一族产品。
+
+<details markdown="1">
+<summary>复习：标准角色与 UML</summary>
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Planner | Director | 组织构建步骤 |
+| TripBuilder | Builder | 规定步骤并保存中间状态 |
+| BudgetBuilder / LuxuryBuilder | ConcreteBuilder | 填写具体内容 |
+| Trip | Product | 交付的完整结果 |
 
 ![Builder 标准角色 UML](assert/builder.svg)
 
-**参与者：** Director 调度 construct；Builder 定义 buildPart；ConcreteBuilder 保存构造中的状态并提供 getResult；Product 是结果对象，本文补充 PDF 未展开的 Product 角色。
+Director 使用 Builder，但不要求拥有它；本例以引用借用构建者。不同结果既可以是不同表示，也可以像本例一样是同一结果类型的不同配置。
 
-**辨析：** Abstract Factory 直接创建一族产品，Builder 分步骤组装一个复杂结果；Factory Method 决定实例化类型。链式 setter 只是调用风格，只有管理构造过程与结果职责才体现建造者意图。
+</details>
 
 ### 21. Factory Method / 工厂方法模式 {#factory-method}
 
-**类别：Creational** · [详细讲解与完整 C++17 示例](Design-Patterns.md#factory-method)
+**类别：Creational / 创建型。** [完整推导与注释代码](Design-Patterns.md#factory-method)
 
-**核心：** 定义创建产品的接口，并由派生类决定实例化哪一种产品。
+**遇到的问题：** 公共流程要复用，但其中的产品创建应由扩展者定制。
 
-**场景：** 日志导出工作流由派生导出器决定创建控制台还是文件目的地。
+**例子：** 披萨店、面馆共用 serve，各自覆盖 createMeal。
+
+**怎样改造：** 创建者流程调用虚工厂方法，具体创建者返回具体产品。
+
+```text
+Restaurant.serve → 派生 createMeal → Meal.eat
+```
+
+**先别急着用：** 不必把所有创建函数都做成类层次；保证创建结果符合接口契约。
+
+**区分：** 工厂方法定制一个创建步骤，简单工厂集中判断，抽象工厂切换产品族。
+
+<details markdown="1">
+<summary>复习：标准角色与 UML</summary>
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Restaurant | Creator | 提供公共流程并声明工厂方法 |
+| PizzaShop / NoodleShop | ConcreteCreator | 实现具体创建决定 |
+| Meal / Pizza / Noodles | Product / ConcreteProduct | 被公共流程使用的产品 |
 
 ![Factory Method 标准角色 UML](assert/factory-method.svg)
 
-**参与者：** Product 定义产品协议；ConcreteProduct 实现协议；Creator 定义 factoryMethod 和使用产品的操作；ConcreteCreator 决定实际创建类型。
+图中 Creator 不只负责构造，还会使用创建出的 Product；本例 serve 正是那个复用产品接口的公共操作。各工厂实现承诺返回非空产品。
 
-**辨析：** 一个含 switch 的 create(type) 通常是 Simple Factory，不是 GoF Factory Method 的典型派生结构。Abstract Factory 切换产品族；Factory Method 的判据是把创建决定留给派生类，产品数并不是唯一判据。
+</details>
 
 ### 22. Prototype / 原型模式 {#prototype}
 
-**类别：Creational** · [详细讲解与完整 C++17 示例](Design-Patterns.md#prototype)
+**类别：Creational / 创建型。** [完整推导与注释代码](Design-Patterns.md#prototype)
 
-**核心：** 通过多态复制已有实例来创建同种具体类型的新对象。
+**遇到的问题：** 希望复制已有配置，并在不知道具体派生类型时保留该类型。
 
-**场景：** 编辑器复制用户已经配置好的一种绘图图层。
+**例子：** 复制持长矛的守卫，为副本改名并加盾牌，原怪物不变。
+
+**怎样改造：** 抽象类型提供 clone，各具体类型定义自己的复制语义。
+
+```text
+Prototype.clone → 具体类型拷贝 → 独立配置副本
+```
+
+**先别急着用：** 明确深拷贝、共享和不可复制资源；别把 clone 当作天然廉价。
+
+**区分：** 原型创建副本，备忘录恢复原对象，享元共享重复数据。
+
+<details markdown="1">
+<summary>复习：标准角色与 UML</summary>
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| Monster | Prototype | 约定多态复制接口 |
+| Goblin | ConcretePrototype | 决定具体类型的复制方式 |
+| main 中的编辑器调用 | Client | 从已有实例创建副本 |
 
 ![Prototype 标准角色 UML](assert/prototype.svg)
 
-**参与者：** Prototype 定义 clone；ConcretePrototype1/2 实现各自的复制；Client 持有原型并调用 clone。原型注册表是可选的补充，并非模式必需角色。
+图中客户端通过 Prototype 发起 clone，对应 prototype.clone()；原型注册表是可选的，本例不需要为了演示再加一层查表。
 
-**辨析：** Builder 按步骤重新构造，Prototype 从已有实例复制；Flyweight 共享已有状态，Prototype 通常建立独立可修改实例；Memento 目标是恢复而非创建。
+</details>
 
 ### 23. Singleton / 单例模式 {#singleton}
 
-**类别：Creational** · [详细讲解与完整 C++17 示例](Design-Patterns.md#singleton)
+**类别：Creational / 创建型。** [完整推导与注释代码](Design-Patterns.md#singleton)
 
-**核心：** 限制一个类只有一个实例，并提供全局访问入口。
+**遇到的问题：** 业务明确要求受控范围内的唯一实例，且需统一访问入口。
 
-**场景：** 在明确只有一套进程日志配置的程序中提供统一日志入口。
+**例子：** 应用的唯一设置对象修改主题后，各处读取同一结果。
+
+**怎样改造：** 私有构造、禁用复制移动，instance 返回局部 static 引用。
+
+```text
+首次 instance 构造 → 后续 instance 复用 → 各处借用同一对象
+```
+
+**先别急着用：** 初始化线程安全不等于成员访问线程安全；先考虑 main 创建并传引用。
+
+**区分：** 单例限制实例，普通全局对象只提供访问，享元按键共享多份。
+
+<details markdown="1">
+<summary>复习：标准角色与 UML</summary>
+
+| 案例中的名字 | 标准角色 | 负责什么 |
+| --- | --- | --- |
+| AppSettings | Singleton | 限制构造并保存唯一实例 |
+| instance | 全局访问入口 | 返回已构造对象的引用 |
 
 ![Singleton 标准角色 UML](assert/singleton.svg)
 
-**参与者：** Singleton 保存 uniqueInstance、singletonData，并以静态 instance 提供访问。C++ 局部 static 是静态成员指针结构的现代实现变体，返回引用表达非空借用。
+图中的 uniqueInstance 在本例用函数局部 static 表达，而不是手工管理静态裸指针。该变体通常称为 Meyers Singleton。
 
-**辨析：** Flyweight 按键共享许多实例，Singleton 只限制一个类的实例数；普通全局对象提供访问但不一定禁止额外构造。依赖注入可保持应用中只有一份服务，同时让类型本身仍可实例化。
+</details>
 
-## 常见选择的快速对照
+## 怎样避免选错模式
 
-|要隔离的变化|优先查看|容易混淆的区别|
-|---|---|---|
-|派生框架决定产品实现|[Factory Method](#factory-method)|不是含 switch 的简单工厂|
-|一整族兼容产品|[Abstract Factory](#abstract-factory)|族与产品种类是两个维度|
-|按步骤得到不同表示|[Builder](#builder)|不是仅仅给 setter 返回引用|
-|协议/单位不兼容|[Adapter](#adapter)|Decorator 保留协议并加职责|
-|高层功能与后端独立扩展|[Bridge](#bridge)|Adapter 主要连接已有接口|
-|访问政策、延迟创建|[Proxy](#proxy)|Decorator 主要叠加额外行为|
-|替换算法|[Strategy](#strategy)|State 围绕对象状态与转换|
-|保存请求 / 保存状态|[Command](#command) / [Memento](#memento)|命令并不天然可撤销|
-|广播变化 / 编排交互|[Observer](#observer) / [Mediator](#mediator)|通知不等于协调规则|
-|遍历结构 / 对类型施加操作|[Iterator](#iterator) / [Visitor](#visitor)|两者可以配合|
+类图相似时，回到主要目的：换算法看策略，接口转接看适配器，叠加功能看装饰器，控制访问看代理；需要统一协调时看中介者，只需广播变化时看观察者。
 
-图中可选角色和具体代码的差异、PDF 签名修正及完整来源说明见[教材审核记录](Design-Patterns.md#audit-record)。所有图片复用教材同一份资源，无重复拷贝。
+当简单分支或普通函数已经足够清楚时，不必引入额外类。完整的调用过程、代码和边界见 [详细教材](Design-Patterns.md)；来源与图示约定见 [参考与图示说明](Design-Patterns.md#audit-record)。
