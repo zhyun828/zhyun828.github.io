@@ -2,6 +2,18 @@
 
 [打开详细教材](Design-Patterns.md)
 
+## 初学者先从问题找入口 {#beginner-entry}
+
+先读“遇到的问题”和小案例；能够说清楚谁调用谁之后，再展开 UML 复习。这三张卡片与详解的入门章节使用相同案例。
+
+| 你现在遇到的问题 | 先看哪张卡 | 案例里的变化 |
+| --- | --- | --- |
+| 同一任务有几种方法，希望能替换 | [策略](#strategy) | 发送步骤不变，CSV 换成 JSON |
+| 旧组件有用，但接口不符合业务要求 | [适配器](#adapter) | 华氏驱动接入摄氏温度接口 |
+| 新数据需要通知多个可增减的模块 | [观察者](#observer) | 显示、报警分别订阅温度 |
+
+建议先按“策略 → 适配器 → 观察者”阅读三篇详解，再用卡片回忆问题和解法。其余模式卡片暂沿用原有结构；下面的分类索引方便查找，不代表必须遵循的学习顺序。
+
 ## 总览与统一顺序
 
 主要参考：用户提供的 `00designpatternscard.pdf`，Jason S. McDonald，2007，两页 GoF 图解卡。
@@ -133,17 +145,35 @@
 
 ### 07. Observer / 观察者模式 {#observer}
 
-**类别：Behavioral** · [详细讲解与完整 C++17 示例](Design-Patterns.md#observer)
+**类别：Behavioral / 行为型。** [从固定调用到订阅通知的逐步讲解](Design-Patterns.md#observer)
 
-**核心：** 建立一对多依赖，使主题变化时通知所有已订阅的观察者。
+**遇到的问题：** 一个对象产生新数据后，多个模块需要响应，而且这些模块可能增加或退出。
 
-**场景：** 传感器数据模型把新温度推送给显示面板。
+**先想一个例子：** 温度变成 30°C，显示模块更新数字，报警模块判断是否高温。
+
+**怎样改造：** 规定共同的 update 入口，Sensor 保存订阅名单；用 attach 注册、detach 退订，温度更新后遍历名单调用 update。
+
+```text
+attach 注册 → set(30) → 更新温度 → 通知 Display 和 Alarm
+                                      各自决定如何响应
+```
+
+**新增需求时改哪里：** 记录模块实现 Observer，再注册到 Sensor；Sensor 不必认识记录模块的具体类型。只继承接口不会自动订阅。
+
+**先别急着用：** 固定的一次调用未必需要订阅机制；订阅者销毁、退订、通知顺序和回调异常都需要约定。简单版本须保证对象存活，进阶版本用 weak_ptr 和快照处理部分生命周期问题。
+
+**容易混淆：** 观察者负责广播数据，各个接收者自行响应；中介者更侧重协调多个对象的业务规则。通知不等于异步或多线程，也不保证可靠消息投递。
+
+<details markdown="1">
+<summary>复习：标准角色与 UML</summary>
+
+Sensor 是主题（Subject），Observer 是通知接口，Display/Alarm 是具体观察者。详解的入门版本将主题的接口和实现合在 Sensor 中。
 
 ![Observer 标准角色 UML](assert/observer.svg)
 
-**参与者：** Subject 管理订阅并通知；ConcreteSubject 保存业务状态；Observer 定义 update；ConcreteObserver 更新自己的呈现状态，可按需引用主题查询数据。
+图中的反向读取箭头属于拉取变体；本例直接将温度传给 update，是推送变体，不需要反向引用。
 
-**辨析：** Mediator 编排协作，Observer 广播变化。发布订阅消息总线常有第三方 broker；GoF Observer 通常由主题直接维护订阅者，不能把两者所有语义画等号。
+</details>
 
 ### 08. State / 状态模式 {#state}
 
@@ -161,17 +191,34 @@
 
 ### 09. Strategy / 策略模式 {#strategy}
 
-**类别：Behavioral** · [详细讲解与完整 C++17 示例](Design-Patterns.md#strategy)
+**类别：Behavioral / 行为型。** [从条件分支到可替换编码器的逐步讲解](Design-Patterns.md#strategy)
 
-**核心：** 封装一族可替换算法，使算法可以独立于使用它的上下文变化。
+**遇到的问题：** 同一件事有几种做法，希望换做法时不修改使用它的业务流程。
 
-**场景：** 遥测模块按部署需求选择 CSV 或 JSON 编码算法。
+**先想一个例子：** 发送温度 7，CSV 写成 `value,7`，JSON 写成 `{"value":7}`；发送步骤相同，只是编码方法不同。
+
+**怎样改造：** 从 `send()` 中提取编码工作，约定 `Encoder::encode()`，让 Csv、Json 各自实现，再把所需编码器交给发送器。
+
+```text
+选择编码器 → Telemetry.send(7) → 当前编码器.encode(7) → 发送文本
+```
+
+**新增需求时改哪里：** 新增一个编码器类，并在组装处选择它；send 不必增加格式分支。选择策略的位置仍可能变化。
+
+**先别急着用：** 两个稳定的小分支可能已经足够；小函数可直接用 Lambda，不必为每一种做法建立类。
+
+**容易混淆：** 用户选择顺序/随机播放，是替换算法，偏向策略；播放按钮随播放/停止状态而改变行为，是状态模式关注的问题。
+
+<details markdown="1">
+<summary>复习：标准角色与 UML</summary>
+
+Telemetry 是 Context，Encoder 是 Strategy，Csv/Json 是 ConcreteStrategy。先理解各自职责，再记角色名称。
 
 ![Strategy 标准角色 UML](assert/strategy.svg)
 
-**参与者：** Strategy 定义算法协议；ConcreteStrategyA/B 实现不同算法；Context 提供业务入口，并把算法步骤委托给策略。
+图中 Context 拥有一种策略；本章完整实现用 unique_ptr 管理它。模式本身不要求这种所有权方式。
 
-**辨析：** State 根据对象状态表达行为和转换，Strategy 根据任务选择算法；Template Method 用继承替换算法步骤，Strategy 用组合替换整个算法。
+</details>
 
 ### 10. Template Method / 模板方法模式 {#template-method}
 
@@ -205,17 +252,35 @@
 
 ### 12. Adapter / 适配器模式 {#adapter}
 
-**类别：Structural** · [详细讲解与完整 C++17 示例](Design-Patterns.md#adapter)
+**类别：Structural / 结构型。** [从单位换算到驱动包装的逐步讲解](Design-Patterns.md#adapter)
 
-**核心：** 把已有接口转换成客户端需要的接口，使原本不兼容的组件可以协作。
+**遇到的问题：** 已有组件能完成工作，但它的函数、参数或数据约定不符合当前业务接口。
 
-**场景：** 统一温度传感器接口接入返回华氏温度的旧驱动。
+**先想一个例子：** 显示程序要 `celsius()`，旧驱动只提供 `fahrenheit()`，返回 77°F。
+
+**怎样改造：** 用 ProbeAdapter 包装旧驱动，对外提供 celsius，对内调用 fahrenheit，并换算成 25°C。显示程序和旧驱动都不用因对方的接口而改写。
+
+```text
+显示程序 → celsius() → 适配器 → fahrenheit() → 旧驱动
+                       ↑ 77°F 换算为 25°C 后返回
+```
+
+**新增需求时改哪里：** 接入另一个不兼容驱动时增加相应包装者，业务仍使用统一的 Temperature 接口。
+
+**先别急着用：** 一次简单换算可用普通函数。适配器不能创造旧组件没有的能力，也不能只改函数名而忽略单位、精度和错误约定。
+
+**容易混淆：** 华氏转摄氏是在适配接口；保留摄氏接口并加读取日志是在增加职责，偏向装饰器；把多个子系统操作合成一个入口，偏向外观。
+
+<details markdown="1">
+<summary>复习：标准角色与 UML</summary>
+
+显示程序是 Client，Temperature 是 Target，LegacyProbe 是 Adaptee，ProbeAdapter 是 Adapter。本例借用驱动，要求驱动在使用期间存活。
 
 ![Adapter 标准角色 UML](assert/adapter.svg)
 
-**参与者：** PDF 把目标接口命名为 Adapter，具体包装者命名为 ConcreteAdapter；本文图中保留这一命名并标注 Target。Adaptee 是旧接口，Client 只认识目标协议。
+图中 `Adapter (Target)` 是目标接口，`ConcreteAdapter` 才是实际包装者，与本例分别对应 Temperature、ProbeAdapter。
 
-**辨析：** Decorator 保持原接口并增加职责，Adapter 改变客户端看到的接口或语义；Facade 简化一组子系统入口，Adapter 主要解决接口不兼容。Bridge 通常在设计阶段拆出两个变化维度。
+</details>
 
 ### 13. Bridge / 桥接模式 {#bridge}
 

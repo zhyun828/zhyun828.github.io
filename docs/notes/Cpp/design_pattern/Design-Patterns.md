@@ -2,6 +2,14 @@
 
 [打开设计模式速查手册](Design-Patterns-Cheatsheet.md)
 
+## 初学者阅读入口 {#beginner-entry}
+
+第一次接触设计模式，先学习三章：[策略](#strategy) → [适配器](#adapter) → [观察者](#observer)。它们分别回答“怎样替换做法”“怎样连接不同接口”“怎样通知多个对象”。三章都从普通写法开始，在需求变化后逐步改造，最后才引入标准角色名与 UML；不需要先记住全部 23 个模式。
+
+读每章时，先理解业务需求和调用过程，再看完整程序；对象所有权等 C++ 细节随后单独解释。示例中的继承、虚函数和引用可按需查阅 [C++ 基础笔记](../basics.md)。观察者的弱引用版本属于进阶阅读，可以稍后展开。
+
+读完应能用自己的话说明：原来的代码怎样工作、新需求让哪里变得难改、改造后谁负责什么，以及什么时候保留简单写法更合适。后面的 23 项索引保留原有编号，供查找使用；其余章节暂沿用原有讲解结构。
+
 ## 参考资料与统一顺序
 
 主要参考：用户提供的 `00designpatternscard.pdf`，Jason S. McDonald，2007，两页 GoF 图解卡。
@@ -701,149 +709,259 @@ Prototype 创建一个新对象，Memento 恢复已有对象。Command 记录行
 
 ### 07. Observer / 观察者模式 {#observer}
 
-**所属类别：Behavioral。** [速查卡片](Design-Patterns-Cheatsheet.md#observer)
+**所属类别：Behavioral / 行为型。** [速查卡片](Design-Patterns-Cheatsheet.md#observer)
 
-#### 核心思想
+先记住一个具体问题：**温度改变后，显示面板和报警模块都要收到消息，传感器怎样不依赖这些模块的具体类型？**
 
-建立一对多依赖，使主题变化时通知所有已订阅的观察者。
+#### 1. 从直接调用两个模块开始
 
-#### 为什么需要：从问题推导结构
+最容易想到的方式是：传感器修改温度之后，逐个调用相关模块。
 
-如果数据模型直接调用每种 UI 面板，新增曲线或日志订阅者就要修改模型。主题应只知道一个抽象的 update 协议，观察者的数量和类型由注册过程决定。
+```cpp
+// 演示片段：假设 display 和 alarm 已存在，并各自提供 update(int)。
+void onTemperatureChanged(int temperature) {
+    display.update(temperature);
+    alarm.update(temperature);
+}
+```
 
-**典型案例：** 传感器数据模型把新温度推送给显示面板。
+如果系统固定只有这两个模块，这样非常直接。
 
-先定义 Subject 的 attach/detach/notify；具体主题更新自身数据后通知；具体观察者实现 update。这里选 push 方式把温度直接传入，PDF 的 observes 箭头则示意 pull 方式观察者主动读取主题。
+#### 2. 新需求带来的问题：接收者会增加或退出
 
-#### UML 结构与参与者
+现在又增加了记录模块，显示窗口还可以关闭。如果传感器每次都直接调用具体模块，就必须随这些变化修改代码：新增一个模块要增加一次调用，关闭窗口还要避免继续访问已经销毁的显示对象。
 
-![Observer 标准角色 UML](assert/observer.svg)
+我们想把两个问题分开：传感器负责产生温度数据；哪些模块需要接收数据，由它们的注册和退订决定。
 
-Subject 管理订阅并通知；ConcreteSubject 保存业务状态；Observer 定义 update；ConcreteObserver 更新自己的呈现状态，可按需引用主题查询数据。
+#### 3. 逐步改造：把固定调用改成订阅名单
 
-[可编辑 PlantUML 源码](assert/observer.puml)。角色图根据参考 PDF 重绘，工程变体见下文。
+第一步，规定统一的通知入口 `update(int)`。显示和报警模块各自实现它：收到同一个温度后，可以做不同的事情。
 
-#### 完整 C++17 示例
+第二步，传感器保存一份订阅名单，只知道这些对象都有 update，不需要知道显示界面的具体类。
+
+第三步，用 `attach()` 注册，用 `detach()` 退订；温度更新时，传感器遍历名单并调用 update。
+
+```text
+显示模块 ──注册──┐
+                ├→ Sensor 的订阅名单
+报警模块 ──注册──┘
+
+Sensor::set(25)
+    → 更新温度
+    → Display::update(25)
+    → Alarm::update(25)
+```
+
+**一个对象发生变化，自动通知多个已订阅对象，这就是观察者模式。** “观察”不是接收者不停地询问有没有变化，而是本例中的传感器主动发出通知。
+
+#### 4. 完整 C++17 示例：先看清通知机制
+
+本例同步执行，使用非拥有指针保存订阅关系。约定：订阅者须在订阅期间存活，销毁前退订；回调中不增删订阅、不销毁订阅者、不递归触发通知。这样可以先看清协作过程，再阅读后面的生命周期改进。
+
+```cpp
+#include <algorithm>
+#include <iostream>
+#include <vector>
+
+struct Observer {
+    virtual ~Observer() = default;
+    virtual void update(int temperature) = 0;
+};
+
+class Sensor {
+public:
+    void attach(Observer& observer) {
+        auto found = std::find(observers_.begin(), observers_.end(), &observer);
+        if (found == observers_.end()) {
+            observers_.push_back(&observer);
+        }
+    }
+
+    void detach(Observer& observer) {
+        auto end = std::remove(observers_.begin(), observers_.end(), &observer);
+        observers_.erase(end, observers_.end());
+    }
+
+    void set(int temperature) {
+        temperature_ = temperature;
+        notify();
+    }
+
+private:
+    void notify() {
+        for (Observer* observer : observers_) {
+            observer->update(temperature_);
+        }
+    }
+
+    int temperature_ = 0;
+    std::vector<Observer*> observers_; // 只借用对象，不负责 delete
+};
+
+class Display final : public Observer {
+public:
+    void update(int temperature) override {
+        std::cout << "display: " << temperature << " C\n";
+    }
+};
+
+class Alarm final : public Observer {
+public:
+    void update(int temperature) override {
+        if (temperature >= 30) {
+            std::cout << "alarm: high temperature\n";
+        }
+    }
+};
+
+int main() {
+    Display display;
+    Alarm alarm;
+    Sensor sensor;
+
+    sensor.attach(display);
+    sensor.attach(alarm);
+    sensor.set(25);
+    sensor.set(30);
+
+    sensor.detach(display);
+    sensor.set(35);
+    sensor.detach(alarm);
+}
+```
+
+输出：
+
+```text
+display: 25 C
+display: 30 C
+alarm: high temperature
+alarm: high temperature
+```
+
+| 调用 | 通知发给谁 | 为什么出现这些输出 |
+| --- | --- | --- |
+| `set(25)` | Display、Alarm | 显示输出 25，报警收到 25 但不满足报警条件 |
+| `set(30)` | Display、Alarm | 显示输出 30，报警输出高温信息 |
+| `detach(display)` | 不产生温度通知 | 只从名单中移除显示模块 |
+| `set(35)` | Alarm | 显示已退订，只有报警输出 |
+
+这里是 Sensor 对 update 的调用触发了接收者行为，**继承 Observer 本身不会自动订阅**，必须调用 attach。通知也不等于必定输出：Alarm 在 25°C 时收到了通知，只是选择不报警。
+
+增加记录模块时，新类实现 Observer，再在组装代码中调用 attach 即可；Sensor 不需要增加“调用记录模块”的专门分支。它只负责通知，不规定各个接收者如何响应。
+
+#### 5. C++ 语法与生命周期分别在解决什么问题
+
+`Observer&` 参数要求调用者传入一个实际对象；`&observer` 取得其地址，保存在名单中。通过 `Observer*` 调用虚函数 update，运行时会执行 Display 或 Alarm 的具体实现。
+
+`std::remove` 把需要保留的指针移动到前面并返回新的逻辑终点，`erase` 再真正缩短 vector；它不会销毁指针指向的观察者。main 中先创建接收者，最后创建 Sensor，并显式退订，因而不存在通知已销毁对象的问题。
+
+真实界面中，订阅者可能提前销毁，不能依赖所有人都记得退订。可采用自动退订的连接对象，或使用弱引用。下面保留弱引用版本作为进阶阅读，不必先掌握它才能理解通知机制。
+
+<details markdown="1">
+<summary>进阶：弱引用与通知快照怎样帮助管理生命周期</summary>
+
+这个独立程序由 main 用 shared_ptr 管理显示对象，Sensor 只保存 weak_ptr，不延长显示对象的生命周期。通知前通过 lock 取得临时强引用，并复制本轮要通知的对象和温度。
 
 ```cpp
 #include <algorithm>
 #include <iostream>
 #include <memory>
 #include <vector>
+
 struct Observer {
     virtual ~Observer() = default;
     virtual void update(int temperature) = 0;
 };
+
 struct Subject {
     virtual ~Subject() = default;
     virtual void attach(const std::shared_ptr<Observer>&) = 0;
     virtual void detach(const std::shared_ptr<Observer>&) = 0;
     virtual void notify() = 0;
 };
+
 class Sensor final : public Subject {
-    std::vector<std::weak_ptr<Observer>> observers_;
-    int temperature_ = 0;
 public:
-    void detach(const std::shared_ptr<Observer>& o) override {
-        observers_.erase(std::remove_if(observers_.begin(), observers_.end(),
-            [&](const auto& w) { auto p = w.lock(); return !p || p == o; }),
-            observers_.end());
-    }
-    void attach(const std::shared_ptr<Observer>& o) override {
-        if (!o) return;
-        detach(o); // 避免重复订阅，并清除已过期记录
-        observers_.push_back(o);
-    }
-    void set(int t) { temperature_ = t; notify(); }
-    void notify() override {
-        std::vector<std::shared_ptr<Observer>> snapshot;
-        for (const auto& w : observers_) if (auto p = w.lock()) snapshot.push_back(p);
-        const int eventValue = temperature_;
-        for (const auto& p : snapshot) p->update(eventValue);
-    }
-};
-class Display final : public Observer {
-    void update(int t) override { std::cout << "temperature=" << t << '\n'; }
-};
-int main() {
-    Sensor s;
-    auto d = std::make_shared<Display>();
-    s.attach(d);
-    s.set(25);
-    s.detach(d);
-    s.set(30); // 已退订，不输出
-}
-```
-
-#### 调用过程、输出与 UML 对应
-
-Sensor 是 ConcreteSubject，Display 是 ConcreteObserver；输出 temperature=25。弱引用是非拥有关系，所以 UML 用关联而不是组合。推送变体不需要 ConcreteObserver → ConcreteSubject 这一反向引用。
-
-#### 优点、代价与适用边界
-
-优点是主题与订阅者解耦；代价是通知顺序、重入与生命周期难管理。适合 UI 模型、进程内事件；复杂跨进程消息系统需要额外队列、投递与可靠性协议。
-
-#### 与相似模式的区别
-
-Mediator 编排协作，Observer 广播变化。发布订阅消息总线常有第三方 broker；GoF Observer 通常由主题直接维护订阅者，不能把两者所有语义画等号。
-
-#### 更深入的 C++ 实现问题
-
-原笔记的 vector<Observer*> 未定义对象销毁或 detach。新例用 weak_ptr 不延长订阅者生命，通知前生成强引用快照，回调增删订阅不会使迭代器失效。快照语义意味着本轮已取得的订阅者仍会收到通知；示例不支持并发与递归通知。
-
-#### 原笔记的基础案例与延伸（审核后保留）
-
-> 以下保留的裸指针基础示例只说明通知机制：调用者须保证订阅者始终存活，且回调不能修改 observers。上文提供了具备退订与生命周期处理的完整版本。
-
-
----
-
-##### 代码示例
-
-```cpp
-#include <iostream>
-#include <vector>
-using namespace std;
-
-class Observer {
-public:
-    virtual void update(int value) = 0;
-    virtual ~Observer() = default;
-};
-
-class Subject {
-private:
-    vector<Observer*> observers;
-    int state = 0;
-
-public:
-    void attach(Observer* obs) {
-        observers.push_back(obs);
+    void detach(const std::shared_ptr<Observer>& observer) override {
+        auto end = std::remove_if(observers_.begin(), observers_.end(),
+            [&](const auto& weak) {
+                auto current = weak.lock();
+                return !current || current == observer;
+            });
+        observers_.erase(end, observers_.end());
     }
 
-    void setState(int s) {
-        state = s;
+    void attach(const std::shared_ptr<Observer>& observer) override {
+        if (!observer) return;
+        detach(observer);
+        observers_.push_back(observer);
+    }
+
+    void set(int temperature) {
+        temperature_ = temperature;
         notify();
     }
 
-    void notify() {
-        for (auto obs : observers) {
-            obs->update(state);
+    void notify() override {
+        std::vector<std::shared_ptr<Observer>> snapshot;
+        for (const auto& weak : observers_) {
+            if (auto observer = weak.lock()) snapshot.push_back(observer);
         }
+        const int eventValue = temperature_;
+        for (const auto& observer : snapshot) observer->update(eventValue);
+    }
+
+private:
+    std::vector<std::weak_ptr<Observer>> observers_;
+    int temperature_ = 0;
+};
+
+class Display final : public Observer {
+public:
+    void update(int temperature) override {
+        std::cout << "temperature=" << temperature << '\n';
     }
 };
 
-class ConcreteObserver : public Observer {
-public:
-    void update(int value) override {
-        cout << "Observer received: " << value << endl;
-    }
-};
+int main() {
+    Sensor sensor;
+    auto display = std::make_shared<Display>();
+    sensor.attach(display);
+    sensor.set(25);
+    sensor.detach(display);
+    sensor.set(30); // 不输出
+}
 ```
 
-#### 一句话记忆
+输出为 `temperature=25`。快照避免通知回调增删原名单时使遍历迭代器失效，并让本轮接收者在回调期间存活；其代价是额外复制和引用计数操作。语义也必须说清楚：本轮已进入快照的对象，即使中途退订，仍可能收到本轮通知，新订阅者从下一轮开始参与。
 
-> 建立一对多依赖，使主题变化时通知所有已订阅的观察者。
+弱引用不会自动从 vector 中删除过期条目；本例在 attach/detach 时清理，通知时跳过。此版本仍是单线程演示，不提供异常隔离，也没有设计递归通知的处理规则，不能据此声称支持任意回调或多线程。
+
+</details>
+
+#### 6. 读懂案例后再看角色与 UML
+
+| 案例中的名字 | 标准角色 | 含义 |
+| --- | --- | --- |
+| Sensor | Subject / ConcreteSubject | 管订阅名单，保存温度并发出通知 |
+| Observer | Observer，观察者接口 | 约定收到消息时调用 update |
+| Display / Alarm | ConcreteObserver，具体观察者 | 根据温度更新显示或判断报警 |
+| main 中的 attach/detach | 连接过程 | 决定谁在什么时间接收通知 |
+
+![Observer 标准角色 UML](assert/observer.svg)
+
+入门版本把 Subject 的管理能力直接写在 Sensor 中，未额外拆一个 Subject 基类；进阶版本展示了拆分后的写法。图中观察者反向读取主题的箭头属于“拉取”变体；本例直接传递温度，是“推送”变体，不需要反向引用。[可编辑 PlantUML 源码](assert/observer.puml)。
+
+#### 7. 什么时候值得用，怎样与其他模式区分
+
+一个数据来源需要通知数量或类型可变化的多个模块时，观察者很有帮助；只有一个固定调用者时，普通函数调用更容易追踪。代价包括管理订阅关系、生命周期、回调顺序和异常：同步通知中，一个慢回调会拖慢后续通知，抛异常还可能中断后续接收者。
+
+本例 set、notify、update 在同一调用链里依次执行，不会自动创建线程或消息队列。它每次 set 都通知，即使数值未变；真实项目应先约定通知时机，而不是把“变化”的含义留给猜测。
+
+如果只是向多个模块广播新温度，考虑观察者；如果一个协调者还要决定“报警后关闭加热器、禁用按钮”等相互配合的规则，更接近中介者关注的问题。带独立消息总线、跨进程投递和重试的发布订阅系统还需要额外协议，不能把本例的几个 update 调用等同于可靠消息系统。
+
+**一句话回忆：传感器只维护订阅名单，温度更新后通知名单中的对象，由它们各自响应。**
 
 ### 08. State / 状态模式 {#state}
 
@@ -932,29 +1050,68 @@ Strategy 的替换围绕算法选择，State 的替换围绕生命周期和合�
 
 ### 09. Strategy / 策略模式 {#strategy}
 
-**所属类别：Behavioral。** [速查卡片](Design-Patterns-Cheatsheet.md#strategy)
+**所属类别：Behavioral / 行为型。** [速查卡片](Design-Patterns-Cheatsheet.md#strategy)
 
-#### 核心思想
+先记住一个具体问题：**发送温度数据的步骤不变，但数据可以用 CSV 或 JSON 两种格式表示，怎样只替换编码方法？**
 
-封装一族可替换算法，使算法可以独立于使用它的上下文变化。
+#### 1. 从一个能工作的普通函数开始
 
-#### 为什么需要：从问题推导结构
+CSV 是用逗号分隔字段的文本，JSON 是用键值对表示数据的文本。例如温度 7 可以写成 `value,7` 或 `{"value":7}`。先只支持 CSV，完全不需要模式：
 
-若发送流程里嵌入每一种编码的分支，添加格式就要改发送流程。传输流程与编码算法是两个不同变化点，前者只需要“把值变成字符串”。
+```cpp
+// 接口演示片段：需要 <iostream> 和 <string>。
+void send(int value) {
+    std::string text = "value," + std::to_string(value);
+    std::cout << text << '\n'; // 用输出模拟发送
+}
+```
 
-**典型案例：** 遥测模块按部署需求选择 CSV 或 JSON 编码算法。
+这里有两项工作：先决定文本格式，再发送文本。目前放在一个函数里很容易理解。
 
-抽出 Strategy 的 encode；ConcreteStrategy 提供格式；Context 持有一种策略并委托。客户端在启动或运行时选择策略，不改变发送流程。
+#### 2. 增加 JSON：条件分支哪里开始不方便
 
-#### UML 结构与参与者
+最直接的改法是增加一个格式参数：
 
-![Strategy 标准角色 UML](assert/strategy.svg)
+```cpp
+// 接口演示片段：需要 <iostream> 和 <string>。
+enum class Format { Csv, Json };
 
-Strategy 定义算法协议；ConcreteStrategyA/B 实现不同算法；Context 提供业务入口，并把算法步骤委托给策略。
+void send(int value, Format format) {
+    std::string text;
+    if (format == Format::Csv) {
+        text = "value," + std::to_string(value);
+    } else {
+        text = "{\"value\":" + std::to_string(value) + "}";
+    }
+    std::cout << text << '\n';
+}
+```
 
-[可编辑 PlantUML 源码](assert/strategy.puml)。角色图根据参考 PDF 重绘，工程变体见下文。
+**这不是错误写法。** 如果只有两种稳定格式，这样通常已经足够。
 
-#### 完整 C++17 示例
+假设以后要加入二进制、压缩编码，而且编码还在其他发送入口中复用：每次增加格式，都要进入发送函数增加分支；如果多个地方各自判断格式，修改也容易遗漏。我们希望让“如何编码”可以单独变化，而发送函数继续只做“取得文本，再发送”。
+
+#### 3. 逐步改造：先分职责，再给结构命名
+
+第一步，把编码提成统一操作 `encode(int)`，所有编码器都接受一个整数、返回一个字符串。这里的接口要表达共同任务，而不是把无关行为硬拼到一起。
+
+第二步，让 `Csv`、`Json` 各自实现这个操作。`Telemetry` 是发送器，它只认识统一的 `Encoder` 接口，不再判断具体格式。
+
+第三步，由调用者把所需编码器交给发送器。运行时想换格式，就换编码器对象，不必更改 `send()`。
+
+```text
+调用者选择 Csv 或 Json
+         ↓ 交给发送器
+Telemetry::send(7) → Encoder::encode(7) → 得到文本 → 输出
+                         ↑
+                 实际执行 Csv 或 Json 的实现
+```
+
+到这里再引入名称：**把同一任务的不同做法封装起来，让使用者能够替换这些做法，就是策略模式。** 本例中的“策略”就是编码方法，不是什么额外的神秘对象。
+
+#### 4. 完整 C++17 示例：把这些职责连起来
+
+下面是独立程序，不与上面的演示片段拼接。先理解 `send()` 为什么不需要分支，再阅读指针的管理方式。
 
 ```cpp
 #include <iostream>
@@ -962,105 +1119,103 @@ Strategy 定义算法协议；ConcreteStrategyA/B 实现不同算法；Context �
 #include <stdexcept>
 #include <string>
 #include <utility>
+
 struct Encoder {
     virtual ~Encoder() = default;
     virtual std::string encode(int value) const = 0;
 };
+
 class Csv final : public Encoder {
-    std::string encode(int v) const override { return "value," + std::to_string(v); }
-};
-class Json final : public Encoder {
-    std::string encode(int v) const override { return "{\"value\":" + std::to_string(v) + "}"; }
-};
-class Telemetry {
-    std::unique_ptr<Encoder> encoder_;
 public:
-    explicit Telemetry(std::unique_ptr<Encoder> e) { setEncoder(std::move(e)); }
-    void setEncoder(std::unique_ptr<Encoder> e) {
-        if (!e) throw std::invalid_argument("null encoder");
-        encoder_ = std::move(e);
+    std::string encode(int value) const override {
+        return "value," + std::to_string(value);
     }
-    void send(int v) const { std::cout << encoder_->encode(v) << '\n'; }
 };
+
+class Json final : public Encoder {
+public:
+    std::string encode(int value) const override {
+        return "{\"value\":" + std::to_string(value) + "}";
+    }
+};
+
+class Telemetry {
+public:
+    explicit Telemetry(std::unique_ptr<Encoder> encoder) {
+        setEncoder(std::move(encoder));
+    }
+
+    void setEncoder(std::unique_ptr<Encoder> encoder) {
+        if (!encoder) {
+            throw std::invalid_argument("encoder must not be null");
+        }
+        encoder_ = std::move(encoder);
+    }
+
+    void send(int value) const {
+        std::string text = encoder_->encode(value);
+        std::cout << text << '\n';
+    }
+
+private:
+    std::unique_ptr<Encoder> encoder_;
+};
+
 int main() {
-    Telemetry t(std::make_unique<Csv>());
-    t.send(7);
-    t.setEncoder(std::make_unique<Json>());
-    t.send(7);
+    Telemetry telemetry(std::make_unique<Csv>());
+    telemetry.send(7);
+
+    telemetry.setEncoder(std::make_unique<Json>());
+    telemetry.send(7);
 }
 ```
 
-#### 调用过程、输出与 UML 对应
+输出：
 
-Telemetry 对应 Context，Encoder 对应 Strategy，Csv/Json 是两个 ConcreteStrategy。相同的值 7 先输出 value,7，再输出 {"value":7}；切换来自客户端，编码器之间没有状态转换依赖。
-
-#### 优点、代价与适用边界
-
-优点是算法可独立测试、避免中央条件分支；代价是客户端需了解选项，小算法拆类可能繁琐。适合压缩、路径规划、编码；一个 lambda 已足够时不必建立类层次。
-
-#### 与相似模式的区别
-
-State 根据对象状态表达行为和转换，Strategy 根据任务选择算法；Template Method 用继承替换算法步骤，Strategy 用组合替换整个算法。
-
-#### 更深入的 C++ 实现问题
-
-本例用 unique_ptr 表示独占策略并禁止空指针。小型无状态算法可用 std::function；性能关键路径可用模板或策略类型静态绑定。策略接口必须统一输出语义，不能把完全不同的业务硬装进同一函数。
-
-#### 原笔记的基础案例与延伸（审核后保留）
-
-> 以下基础代码保留原笔记的另一种表述。裸指针是非拥有引用；shared_ptr 是共享拥有，不应直接据此画独占组合。示例片段没有 main 的部分用于单独编译，不与上文同名类合并。
-
-
----
-
-##### 代码示例
-
-```cpp
-#include <utility>
-#include <iostream>
-#include <memory>
-using namespace std;
-
-class Strategy {
-public:
-    virtual void execute() = 0;
-    virtual ~Strategy() = default;
-};
-
-class ConcreteStrategyA : public Strategy {
-public:
-    void execute() override {
-        cout << "Using strategy A\n";
-    }
-};
-
-class ConcreteStrategyB : public Strategy {
-public:
-    void execute() override {
-        cout << "Using strategy B\n";
-    }
-};
-
-class Context {
-private:
-    unique_ptr<Strategy> strategy;
-
-public:
-    void setStrategy(unique_ptr<Strategy> s) {
-        strategy = move(s);
-    }
-
-    void doWork() {
-        if (strategy) {
-            strategy->execute();
-        }
-    }
-};
+```text
+value,7
+{"value":7}
 ```
 
-#### 一句话记忆
+| 执行位置 | 实际发生的事 |
+| --- | --- |
+| 构造 `telemetry` | 创建 Csv 编码器，并把它交给发送器管理 |
+| 第一次 `send(7)` | 经 Encoder 接口调用 Csv，把 7 转成 `value,7` |
+| `setEncoder(...)` | 替换编码器，原 Csv 对象自动销毁 |
+| 第二次 `send(7)` | 同一个 send 函数调用 Json，得到 JSON 文本 |
 
-> 封装一族可替换算法，使算法可以独立于使用它的上下文变化。
+现在增加一种新编码，只需实现另一个 `Encoder` 派生类，并在组装程序的位置选择它。**`Telemetry::send()` 不变；配置或选择编码器的代码仍可能需要修改。** 策略模式隔离了变化的位置，不会让新需求凭空消失。
+
+#### 5. C++ 语法分别在解决什么问题
+
+`virtual` 配合 `override` 使同一个 `encode()` 调用执行具体编码器的实现，这叫动态多态。`= 0` 表示 Encoder 只规定接口，本身不能直接创建对象。
+
+`unique_ptr` 表示发送器独占编码器；`std::move` 把所有权转交给发送器，避免手动 `delete`。虚析构函数保证通过基类指针销毁派生对象时行为正确。空指针检查保证正常构造和设置后有编码器可用；示例不使用被移动后的发送器。末尾 `const` 表示读取接口，不表示函数绝无副作用或自动线程安全。
+
+这些是本例选择的实现方式，**策略模式并不强制使用智能指针、继承或动态分配**。很短的编码函数也可用函数指针、Lambda 或 `std::function` 传入；编译期确定的策略还可用模板表达。
+
+#### 6. 读懂案例后再看角色与 UML
+
+| 案例中的名字 | 标准角色 | 在这里负责什么 |
+| --- | --- | --- |
+| Telemetry | Context，使用策略的对象 | 调用编码器并发送 |
+| Encoder | Strategy，策略接口 | 约定统一的 encode 操作 |
+| Csv / Json | ConcreteStrategy，具体策略 | 实现一种编码方法 |
+| main | Client，调用者 | 选择并安装编码器 |
+
+![Strategy 标准角色 UML](assert/strategy.svg)
+
+图中 Context 的 execute 对应本例的 send，Strategy 的 execute 对应 encode。它们不必同名，关键是 Context 把可变工作交给策略对象。实心菱形表示图中的独占拥有关系，本例由 `unique_ptr` 实现。[可编辑 PlantUML 源码](assert/strategy.puml)。
+
+#### 7. 什么时候值得用，什么时候不值得用
+
+当同一任务有多种实现，需要独立测试、复用或切换时，可以考虑策略。代价是多了接口、对象和组装过程，调用者还要知道选哪种策略。只有几行稳定分支时，保留普通函数或条件判断通常更清楚。
+
+用播放器对比：让用户选择“顺序播放还是随机播放”是在选择做法，偏向策略；同一个播放按钮在“停止还是播放中”表现不同，是状态模式关注的问题。不能仅凭两个模式都有一个基类指针就判定它们相同。
+
+模板方法则把流程写在基类中，由派生类重写部分步骤；本例保留发送器对象，替换它持有的编码器。两者分别使用继承与对象组合来组织变化。
+
+**一句话回忆：发送器继续发送，只把“如何编码”交给可替换的编码器。**
 
 ### 10. Template Method / 模板方法模式 {#template-method}
 
@@ -1234,47 +1389,83 @@ C++ 重载在编译期选择，仅凭 Element& 调用 visit 不会自动按动�
 
 ### 12. Adapter / 适配器模式 {#adapter}
 
-**所属类别：Structural。** [速查卡片](Design-Patterns-Cheatsheet.md#adapter)
+**所属类别：Structural / 结构型。** [速查卡片](Design-Patterns-Cheatsheet.md#adapter)
 
-#### 核心思想
+先记住一个具体问题：**显示程序只认识摄氏温度接口，但手里的旧驱动只提供华氏温度，怎样让它们配合？**
 
-把已有接口转换成客户端需要的接口，使原本不兼容的组件可以协作。
+#### 1. 从直接使用旧驱动开始
 
-#### 为什么需要：从问题推导结构
+旧驱动提供 `fahrenheit()`，返回 77°F。想显示摄氏温度，可以在业务代码中直接换算：
 
-业务代码要求摄氏温度接口，第三方驱动却返回华氏温度。若业务代码到处调用旧驱动并换算，兼容逻辑会散落各处，替换硬件时很难找全。
+```cpp
+// 演示片段：假设 old 是旧驱动，需要 <iostream>。
+double celsius = (old.fahrenheit() - 32.0) * 5.0 / 9.0;
+std::cout << celsius << " C\n";
+```
 
-**典型案例：** 统一温度传感器接口接入返回华氏温度的旧驱动。
+这里只使用一次时，直接写转换函数就很合理。
 
-先明确客户端 Target 接口的单位与错误约定；ConcreteAdapter 实现它，内部调用 Adaptee 并换算。旧驱动不变，业务只依赖 Target；转换必须覆盖语义而不仅仅改函数名。
+现在显示界面、报警模块、记录模块都要读温度，而且项目已经约定：**所有业务模块调用 `celsius()`，得到的数值都以摄氏度为单位。** 旧驱动来自第三方，不能随意更改。
 
-#### UML 结构与参与者
+#### 2. 新需求带来的问题：谁应该了解旧接口
 
-![Adapter 标准角色 UML](assert/adapter.svg)
+如果每个业务模块都调用 `fahrenheit()` 并换算，所有模块都得知道旧驱动的函数名和单位。替换驱动时要逐个修改；漏掉一次换算，报警阈值就可能按错误单位比较。
 
-PDF 把目标接口命名为 Adapter，具体包装者命名为 ConcreteAdapter；本文图中保留这一命名并标注 Target。Adaptee 是旧接口，Client 只认识目标协议。
+我们希望业务模块继续使用统一的摄氏接口，把“调用旧函数和换算单位”集中到一个位置。
 
-[可编辑 PlantUML 源码](assert/adapter.puml)。角色图根据参考 PDF 重绘，工程变体见下文。
+#### 3. 逐步改造：在两种接口之间搭一座桥
 
-#### 完整 C++17 示例
+第一步，明确业务希望的接口 `Temperature::celsius()`，约定返回摄氏温度。
+
+第二步，增加 `ProbeAdapter`，对外实现 celsius，对内调用旧驱动 fahrenheit，并完成换算。旧驱动不需要继承新接口，也不需要知道适配器的存在。
+
+第三步，业务只接收 `Temperature`，由调用者把旧驱动包装后交给业务。
+
+```text
+显示程序 display
+    ↓ 要求摄氏温度：celsius()
+ProbeAdapter
+    ↓ 调用旧接口：fahrenheit()
+LegacyProbe 返回 77°F
+    ↑ 适配器换算为 25°C，再返回给显示程序
+```
+
+这就是**适配器模式：把已有组件的接口转换成调用者需要的接口**。它既可能转换函数名，也可能转换单位、参数或错误表达方式；只把 fahrenheit 改名为 celsius 而不换算，仍然是错误实现。
+
+#### 4. 完整 C++17 示例
 
 ```cpp
 #include <iostream>
+
 class LegacyProbe {
 public:
-    double fahrenheit() const { return 77.0; }
+    double fahrenheit() const {
+        return 77.0; // 模拟旧驱动的读数
+    }
 };
+
 struct Temperature {
     virtual ~Temperature() = default;
     virtual double celsius() const = 0;
 };
+
 class ProbeAdapter final : public Temperature {
-    const LegacyProbe& probe_;
 public:
-    explicit ProbeAdapter(const LegacyProbe& p) : probe_(p) {}
-    double celsius() const override { return (probe_.fahrenheit() - 32.0) * 5.0 / 9.0; }
+    explicit ProbeAdapter(const LegacyProbe& probe) : probe_(probe) {}
+
+    double celsius() const override {
+        double fahrenheit = probe_.fahrenheit();
+        return (fahrenheit - 32.0) * 5.0 / 9.0;
+    }
+
+private:
+    const LegacyProbe& probe_; // 借用旧驱动，不负责销毁
 };
-void display(const Temperature& t) { std::cout << t.celsius() << " C\n"; }
+
+void display(const Temperature& temperature) {
+    std::cout << temperature.celsius() << " C\n";
+}
+
 int main() {
     LegacyProbe old;
     ProbeAdapter adapter(old);
@@ -1282,70 +1473,51 @@ int main() {
 }
 ```
 
-#### 调用过程、输出与 UML 对应
+输出：
 
-Temperature 是 Target，ProbeAdapter 是 ConcreteAdapter，LegacyProbe 是 Adaptee。display 不知道华氏接口；77°F 经适配输出 25 C。原笔记按值保存 Adaptee 也是对象适配器，但其生命周期关系应画组合。
-
-#### 优点、代价与适用边界
-
-优点是复用旧组件且隔离兼容代码；代价是多一层调用，转换可能有信息损失。适合旧库、硬件驱动、第三方 SDK；双方本来接口一致就不必加适配器。
-
-#### 与相似模式的区别
-
-Decorator 保持原接口并增加职责，Adapter 改变客户端看到的接口或语义；Facade 简化一组子系统入口，Adapter 主要解决接口不兼容。Bridge 通常在设计阶段拆出两个变化维度。
-
-#### 更深入的 C++ 实现问题
-
-对象适配器用组合或引用旧组件；类适配器在 C++ 可通过多重继承实现，但更受具体类型约束。本例以引用表示非拥有关系，驱动必须覆盖适配器生命周期；温度单位的变换属于接口契约。
-
-#### 原笔记的基础案例与延伸（审核后保留）
-
----
-
-##### 代码示例
-
-```cpp
-#include <iostream>
-using namespace std;
-
-// 目标接口：客户端想使用的接口
-class Target {
-public:
-    virtual void request() = 0;
-    virtual ~Target() = default;
-};
-
-// 旧接口：已经存在，但接口不兼容
-class Adaptee {
-public:
-    void specificRequest() {
-        cout << "Old specific request\n";
-    }
-};
-
-// 适配器：把旧接口包装成新接口
-class Adapter : public Target {
-private:
-    Adaptee adaptee;
-
-public:
-    void request() override {
-        adaptee.specificRequest();
-    }
-};
+```text
+25 C
 ```
 
----
+| 步骤 | 执行的代码 | 含义 |
+| --- | --- | --- |
+| 1 | `display(adapter)` | 显示程序接收一个符合 Temperature 接口的对象 |
+| 2 | `temperature.celsius()` | 动态调用 ProbeAdapter 的实现 |
+| 3 | `probe_.fahrenheit()` | 向旧驱动读取 77°F |
+| 4 | `(77 - 32) * 5 / 9` | 适配器计算 25°C，再由显示程序输出 |
 
-##### 适用场景
+显示程序没有出现 fahrenheit 或换算公式。以后接入另一个接口不同的驱动，可以增加另一个适配器；只要遵守 Temperature 的约定，display 就不必改动。
 
-- 旧代码不方便改
-- 第三方库接口不符合当前系统要求
-- 想复用旧类
+#### 5. 为什么代码中要保存引用
 
-#### 一句话记忆
+`const LegacyProbe&` 表示适配器借用一个已经存在的驱动，并经只读接口调用它，不复制、不销毁它。main 先创建 old，再创建 adapter；退出时按相反顺序销毁，保证适配器使用期间旧驱动仍在。
 
-> 把已有接口转换成客户端需要的接口，使原本不兼容的组件可以协作。
+如果让适配器活得比驱动更久，就会留下悬空引用。需要适配器自己管理驱动时，也可以改用值成员或 `unique_ptr`，但要相应调整生命周期设计。**模式说明谁适配谁，所有权选择则决定谁负责销毁谁。**
+
+继承 Temperature 是为了让 display 通过统一接口调用；保存 LegacyProbe 引用是为了复用旧实现。这种包装已有对象的方式称为对象适配器。C++ 也可以用多重继承实现类适配器，入门时不必同时掌握两套写法。
+
+#### 6. 读懂案例后再看角色与 UML
+
+| 案例中的名字 | 标准角色 | 含义 |
+| --- | --- | --- |
+| display | Client，客户端 | 希望读取摄氏温度 |
+| Temperature | Target，目标接口 | 客户端需要的 celsius 协议 |
+| LegacyProbe | Adaptee，被适配对象 | 已经存在的华氏驱动 |
+| ProbeAdapter | Adapter，适配器 | 包装驱动，转换接口和单位 |
+
+![Adapter 标准角色 UML](assert/adapter.svg)
+
+这张历史角色图把目标接口写作 `Adapter (Target)`，把实际包装者写作 `ConcreteAdapter`。对应本例时分别读成 Temperature 和 ProbeAdapter，不能因名字相同就把接口与包装者混为一谈。实线关联表示保存旧对象的引用，本例不拥有驱动。[可编辑 PlantUML 源码](assert/adapter.puml)。
+
+#### 7. 什么时候值得用，怎样与其他模式区分
+
+已有库、硬件驱动或旧类仍有价值，但其接口不符合当前业务约定时，可以考虑适配器。如果能够直接统一双方接口，或者只有一次简单换算，一个普通函数可能就足够。
+
+适配器多了一层转换，而且未必能补齐旧组件缺少的能力。同步接口包装后不会自然变成可靠的异步服务，单位换算也必须考虑精度和错误值；本例只演示一个正常温度读数。
+
+仍用温度系统对比：把 fahrenheit 转为 celsius 是适配器；保留 celsius 接口并额外记录每次读取，是装饰器常见的目的；把启动驱动、读取、显示等多个步骤合成一个入口，是外观关注的问题。桥接则更偏向在设计时就让两个变化方向独立扩展，而本例在连接已经存在的不兼容组件。
+
+**一句话回忆：业务继续说摄氏度，由适配器替它和华氏驱动打交道。**
 
 ### 13. Bridge / 桥接模式 {#bridge}
 
@@ -3618,6 +3790,8 @@ PDF 自身也有需要修正的简化：Composite 子节点类型应是 Componen
 主要来源为用户提供的两页图解卡。进一步查阅 [GoF 原著的出版方页面](https://www.informit.com/store/design-patterns-elements-of-reusable-object-oriented-software-9780201633610)，对照模式的动机、结构、参与者与后果。C++ 并发语义核对了标准工作草案 [stmt.dcl](https://eel.is/c++draft/stmt.dcl) 的局部静态初始化规则及 [intro.races](https://eel.is/c++draft/intro.races) 的数据竞争规则。链接指向当前工作草案，文中只使用 C++17 已具备的规则，并非宣称草案等于 C++17 的发布文本。
 
 ## 验证记录
+
+以下为此前整稿版本的历史验证记录，不作为三章重写后已经重新执行全部检查的声明。
 
 - 两份文档的 23 个模式标题、英文锚点及排列顺序完全对应；行为型 11、结构型 7、创建型 5。
 - 23 份 PlantUML 源码成功渲染为 23 张 SVG；逐张查看渲染结果，并修正箭头附近的标注布局。两份页面各引用同一组 23 张图。
